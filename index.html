@@ -1,0 +1,2206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Benbess Star Academy — Result Checker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700;9..144,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  :root{
+    --navy:#122552;
+    --navy-deep:#0a1733;
+    --navy-mid:#1c3568;
+    --gold:#c9a227;
+    --gold-light:#e6c866;
+    --cream:#f6f4ec;
+    --paper:#fffdf8;
+    --ink:#16223f;
+    --gray:#6b7280;
+    --line:#e4dfd0;
+    --green:#1f8a4c;
+    --red:#c0392b;
+    --amber:#b8860b;
+    --radius:14px;
+    --shadow: 0 10px 30px rgba(10,23,51,0.10);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Inter',system-ui,sans-serif;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(201,162,39,0.08), transparent 60%),
+      radial-gradient(1000px 700px at 100% 0%, rgba(18,37,82,0.06), transparent 60%),
+      var(--cream);
+    color:var(--ink);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,h4{font-family:'Fraunces',serif; margin:0; letter-spacing:0.2px;}
+  a{color:inherit;}
+  button{font-family:inherit; cursor:pointer;}
+  ::selection{background:var(--gold-light);}
+
+  /* ---------- Layout shells ---------- */
+  #app{min-height:100vh;}
+  .container{max-width:1180px; margin:0 auto; padding:0 22px;}
+
+  /* ---------- Top brand bar ---------- */
+  .brandbar{
+    background:linear-gradient(180deg, var(--navy) 0%, var(--navy-deep) 100%);
+    color:#fff; position:relative; overflow:hidden;
+    box-shadow: 0 4px 20px rgba(10,23,51,0.25);
+  }
+  .brandbar::after{
+    content:""; position:absolute; inset:0;
+    background:
+      repeating-linear-gradient(115deg, rgba(201,162,39,0.045) 0 2px, transparent 2px 26px);
+    pointer-events:none;
+  }
+  .brandbar-inner{
+    display:flex; align-items:center; gap:16px; padding:14px 22px;
+    max-width:1180px; margin:0 auto; position:relative; z-index:1;
+  }
+  .brandbar img.logo{width:46px; height:46px; object-fit:contain; border-radius:8px; background:#fff; padding:3px;}
+  .brand-name{font-family:'Fraunces',serif; font-weight:700; font-size:1.15rem; line-height:1.15;}
+  .brand-sub{font-size:0.72rem; color:var(--gold-light); letter-spacing:1.5px; text-transform:uppercase; margin-top:2px;}
+  .brandbar-right{margin-left:auto; display:flex; align-items:center; gap:14px; font-size:0.85rem;}
+  .pill{
+    background:rgba(255,255,255,0.08); border:1px solid rgba(230,200,102,0.35);
+    padding:6px 14px; border-radius:100px; font-size:0.78rem; color:var(--gold-light);
+  }
+  .btn-ghost{
+    background:transparent; border:1px solid rgba(255,255,255,0.35); color:#fff;
+    padding:8px 16px; border-radius:100px; font-size:0.82rem; font-weight:600;
+    transition:all .15s;
+  }
+  .btn-ghost:hover{background:rgba(255,255,255,0.12); border-color:var(--gold-light);}
+
+  /* ---------- Buttons ---------- */
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    padding:11px 22px; border-radius:10px; border:none; font-weight:700; font-size:0.9rem;
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .btn-primary{background:linear-gradient(135deg, var(--gold), #b8860b); color:var(--navy-deep); box-shadow:0 6px 16px rgba(201,162,39,0.35);}
+  .btn-primary:hover{transform:translateY(-1px); box-shadow:0 8px 20px rgba(201,162,39,0.45);}
+  .btn-navy{background:var(--navy); color:#fff;}
+  .btn-navy:hover{background:var(--navy-mid);}
+  .btn-outline{background:transparent; border:1.5px solid var(--navy); color:var(--navy);}
+  .btn-outline:hover{background:var(--navy); color:#fff;}
+  .btn-danger{background:#fdecea; color:var(--red); border:1px solid #f3c6c1;}
+  .btn-danger:hover{background:#f8d7d3;}
+  .btn-sm{padding:7px 13px; font-size:0.78rem; border-radius:8px;}
+  .btn-block{width:100%;}
+  .btn:disabled{opacity:0.5; cursor:not-allowed;}
+  .ui-icon{display:inline-block; flex:none; vertical-align:middle;}
+
+  /* ---------- Landing ---------- */
+  .hero{padding:64px 0 40px; text-align:center;}
+  .hero .crest-hero{width:130px; margin:0 auto 18px; display:block; filter:drop-shadow(0 12px 20px rgba(18,37,82,0.25));}
+  .hero h1{font-size:2.5rem; color:var(--navy); font-weight:700;}
+  .hero p.tag{color:var(--gray); font-size:1.02rem; margin-top:10px; max-width:560px; margin-left:auto; margin-right:auto;}
+  .hero .ribbon{
+    display:inline-block; margin-top:18px; background:var(--navy); color:var(--gold-light);
+    padding:8px 26px; font-size:0.78rem; letter-spacing:3px; text-transform:uppercase; font-weight:600;
+    clip-path: polygon(4% 0, 96% 0, 100% 50%, 96% 100%, 4% 100%, 0 50%);
+  }
+
+  .portal-grid{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:22px; padding:10px 0 70px;
+  }
+  @media(max-width:860px){.portal-grid{grid-template-columns:1fr;}}
+  .portal-card{
+    background:var(--paper); border-radius:var(--radius); padding:30px 26px; box-shadow:var(--shadow);
+    border:1px solid var(--line); position:relative; overflow:hidden; transition:transform .18s ease, box-shadow .18s ease;
+  }
+  .portal-card:hover{transform:translateY(-4px); box-shadow:0 16px 34px rgba(10,23,51,0.16);}
+  .portal-card::before{
+    content:""; position:absolute; top:0; left:0; right:0; height:5px;
+    background:linear-gradient(90deg, var(--gold), var(--navy));
+  }
+  .portal-icon{
+    width:52px; height:52px; border-radius:12px; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(135deg, var(--navy), var(--navy-deep)); color:var(--gold-light); font-size:1.5rem; margin-bottom:16px;
+  }
+  .portal-card h3{font-size:1.25rem; color:var(--navy); margin-bottom:6px;}
+  .portal-card p{color:var(--gray); font-size:0.88rem; line-height:1.5; margin-bottom:20px; min-height:60px;}
+
+  /* ---------- Shield badge (signature element) ---------- */
+  .shield-badge{
+    width:54px; height:64px;
+    clip-path: path("M2 10 C2 5 6 2 11 2 H43 C48 2 52 5 52 10 V33 C52 49 41 58 27 62 C13 58 2 49 2 33 Z");
+    background:linear-gradient(160deg, var(--navy) 0%, var(--navy-deep) 100%);
+    display:flex; align-items:center; justify-content:center; flex-direction:column;
+    color:var(--gold-light); font-family:'Fraunces',serif; font-weight:700; font-size:1.05rem;
+    box-shadow:inset 0 0 0 1px rgba(230,200,102,0.25);
+    flex-shrink:0;
+  }
+  .shield-badge.gold{background:linear-gradient(160deg, var(--gold-light), var(--gold)); color:var(--navy-deep);}
+  .shield-badge.small{width:38px; height:46px; font-size:0.78rem;}
+  .shield-badge span.sub{font-size:0.5rem; letter-spacing:1px; text-transform:uppercase; opacity:0.75; font-family:'Inter',sans-serif; font-weight:600;}
+
+  /* ---------- Auth panels ---------- */
+  .auth-wrap{display:flex; justify-content:center; padding:50px 18px 90px;}
+  .auth-card{
+    width:100%; max-width:420px; background:var(--paper); border-radius:var(--radius); box-shadow:var(--shadow);
+    border:1px solid var(--line); padding:34px 30px; position:relative; overflow:hidden;
+  }
+  .auth-card::before{content:""; position:absolute; top:0; left:0; right:0; height:5px; background:linear-gradient(90deg, var(--gold), var(--navy));}
+  .auth-head{text-align:center; margin-bottom:24px;}
+  .auth-head img{width:54px; margin-bottom:10px;}
+  .auth-head h2{color:var(--navy); font-size:1.4rem;}
+  .auth-head p{color:var(--gray); font-size:0.83rem; margin-top:4px;}
+  .field{margin-bottom:16px;}
+  .field label{display:block; font-size:0.78rem; font-weight:700; color:var(--navy); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.4px;}
+  .field input, .field select, .field textarea{
+    width:100%; padding:11px 13px; border:1.5px solid var(--line); border-radius:9px; font-size:0.92rem;
+    background:#fff; color:var(--ink); font-family:inherit;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus{outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(201,162,39,0.15);}
+  .field-row{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  @media(max-width:520px){.field-row{grid-template-columns:1fr;}}
+  .helptext{font-size:0.76rem; color:var(--gray); margin-top:6px;}
+  .error-box{background:#fdecea; border:1px solid #f3c6c1; color:var(--red); padding:10px 13px; border-radius:9px; font-size:0.83rem; margin-bottom:16px;}
+  .back-link{display:inline-flex; align-items:center; gap:6px; color:var(--navy); font-size:0.85rem; font-weight:600; margin-bottom:18px; text-decoration:none;}
+  .back-link:hover{color:var(--gold);}
+
+  /* ---------- Dashboard shell ---------- */
+  .dash{display:flex; min-height:calc(100vh - 74px);}
+  .sidebar{
+    width:230px; background:linear-gradient(180deg, var(--navy), var(--navy-deep)); color:#fff; padding:22px 14px; flex-shrink:0;
+  }
+  .side-user{padding:0 8px 18px; border-bottom:1px solid rgba(255,255,255,0.1); margin-bottom:14px;}
+  .side-user .name{font-weight:700; font-size:0.95rem;}
+  .side-user .role{font-size:0.72rem; color:var(--gold-light); text-transform:uppercase; letter-spacing:1px; margin-top:2px;}
+  .navitem{
+    display:flex; align-items:center; gap:10px; padding:11px 14px; border-radius:9px; color:rgba(255,255,255,0.78);
+    font-size:0.87rem; font-weight:600; margin-bottom:4px; transition:all .12s;
+  }
+  .navitem:hover{background:rgba(255,255,255,0.06); color:#fff;}
+  .navitem.active{background:rgba(201,162,39,0.18); color:var(--gold-light); box-shadow:inset 3px 0 0 var(--gold);}
+  .content{flex:1; padding:28px 32px; min-width:0;}
+  @media(max-width:900px){
+    .dash{flex-direction:column;}
+    .sidebar{width:100%; display:flex; align-items:center; gap:6px; padding:12px; overflow-x:auto;}
+    .side-user{display:none;}
+    .navitem{white-space:nowrap; margin-bottom:0;}
+    .content{padding:20px 16px;}
+  }
+
+  .page-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:22px; flex-wrap:wrap; gap:12px;}
+  .page-head h2{color:var(--navy); font-size:1.5rem;}
+  .page-head p{color:var(--gray); font-size:0.86rem; margin-top:3px;}
+
+  .stat-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:26px;}
+  @media(max-width:900px){.stat-grid{grid-template-columns:repeat(2,1fr);}}
+  .stat-card{
+    background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px;
+    display:flex; align-items:center; gap:14px; box-shadow:var(--shadow);
+  }
+  .stat-num{font-family:'Fraunces',serif; font-size:1.6rem; font-weight:700; color:var(--navy);}
+  .stat-label{font-size:0.74rem; color:var(--gray); text-transform:uppercase; letter-spacing:0.5px; font-weight:600;}
+
+  .card{background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); padding:22px; box-shadow:var(--shadow); margin-bottom:22px;}
+  .card h3{color:var(--navy); font-size:1.05rem; margin-bottom:14px;}
+
+  table{width:100%; border-collapse:collapse; font-size:0.87rem;}
+  th{
+    text-align:left; padding:10px 12px; background:var(--navy); color:var(--gold-light);
+    font-size:0.72rem; text-transform:uppercase; letter-spacing:0.5px; font-weight:700;
+  }
+  th:first-child{border-radius:8px 0 0 8px;} th:last-child{border-radius:0 8px 8px 0;}
+  td{padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:middle;}
+  tr:hover td{background:rgba(201,162,39,0.05);}
+  .table-wrap{overflow-x:auto;}
+  input.score-input{width:64px; padding:7px 8px; border:1.5px solid var(--line); border-radius:7px; text-align:center; font-size:0.85rem;}
+
+  .avatar{width:36px; height:36px; border-radius:50%; object-fit:cover; background:var(--navy); flex-shrink:0;}
+  .avatar-ph{width:36px; height:36px; border-radius:50%; background:var(--navy); color:var(--gold-light); display:flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:700; flex-shrink:0;}
+
+  .badge{display:inline-block; padding:3px 11px; border-radius:100px; font-size:0.72rem; font-weight:700;}
+  .badge-green{background:#e6f6ec; color:var(--green);}
+  .badge-amber{background:#fdf3dc; color:var(--amber);}
+  .badge-red{background:#fdecea; color:var(--red);}
+  .badge-navy{background:#e8ecf5; color:var(--navy);}
+
+  .toolbar{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:18px;}
+  .toolbar select, .toolbar input{padding:9px 12px; border:1.5px solid var(--line); border-radius:9px; font-size:0.85rem; background:#fff;}
+  .spacer{flex:1;}
+  .empty-state{text-align:center; padding:50px 20px; color:var(--gray);}
+  .empty-state .icon{font-size:2.4rem; margin-bottom:10px;}
+
+  .modal-overlay{position:fixed; inset:0; background:rgba(10,23,51,0.55); display:flex; align-items:center; justify-content:center; z-index:100; padding:20px;}
+  .modal{background:var(--paper); border-radius:var(--radius); max-width:520px; width:100%; max-height:88vh; overflow-y:auto; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,0.3); position:relative;}
+  .modal h3{color:var(--navy); margin-bottom:16px;}
+  .modal-close{position:absolute; top:16px; right:16px; background:none; border:none; font-size:1.3rem; color:var(--gray);}
+
+  .credential-box{
+    background:linear-gradient(135deg, var(--navy), var(--navy-deep)); color:#fff; border-radius:12px; padding:20px;
+    text-align:center; margin:16px 0;
+  }
+  .credential-box .cid{font-family:'Fraunces',serif; font-size:1.3rem; font-weight:700; color:var(--gold-light); letter-spacing:1px; margin:4px 0;}
+  .credential-box .cpin{font-family:'Fraunces',serif; font-size:1.6rem; font-weight:800; letter-spacing:5px; margin:4px 0;}
+  .credential-box label{font-size:0.68rem; text-transform:uppercase; letter-spacing:1.5px; color:rgba(255,255,255,0.6);}
+
+  .toast{
+    position:fixed; bottom:24px; right:24px; background:var(--navy); color:#fff; padding:14px 20px; border-radius:10px;
+    box-shadow:0 10px 26px rgba(0,0,0,0.25); font-size:0.87rem; z-index:200; display:flex; align-items:center; gap:10px;
+    border-left:4px solid var(--gold);
+    animation: slidein .25s ease;
+  }
+  @keyframes slidein{from{transform:translateY(20px); opacity:0;} to{transform:translateY(0); opacity:1;}}
+
+  .photo-upload{display:flex; align-items:center; gap:14px;}
+  .photo-preview{width:70px; height:70px; border-radius:12px; object-fit:cover; background:var(--cream); border:1.5px dashed var(--line);}
+
+  /* ---------- Report Card ---------- */
+  .report-wrap{max-width:850px; margin:0 auto; padding:30px 18px 80px;}
+  .report-card{background:#fff; border:1px solid var(--line); border-radius:16px; padding:36px 40px; box-shadow:var(--shadow); position:relative;}
+  .report-card::before{content:""; position:absolute; top:0; left:0; right:0; height:6px; background:linear-gradient(90deg, var(--gold), var(--navy), var(--gold)); border-radius:16px 16px 0 0;}
+  .report-head{display:flex; align-items:center; gap:16px; border-bottom:2px solid var(--navy); padding-bottom:16px; margin-bottom:20px;}
+  .report-head img{width:64px; height:64px; object-fit:contain;}
+  .report-head .rh-text h2{color:var(--navy); font-size:1.35rem;}
+  .report-head .rh-text p{font-size:0.78rem; color:var(--gray); margin-top:2px;}
+  .report-title{text-align:center; margin:6px 0 22px;}
+  .report-title .rtitle{display:inline-block; background:var(--navy); color:var(--gold-light); padding:7px 24px; font-size:0.78rem; letter-spacing:2.5px; text-transform:uppercase; font-weight:700; clip-path: polygon(3% 0, 97% 0, 100% 50%, 97% 100%, 3% 100%, 0 50%);}
+
+  .bio-grid{display:grid; grid-template-columns:1.4fr 1fr; gap:22px; margin-bottom:22px;}
+  @media(max-width:600px){.bio-grid{grid-template-columns:1fr;}}
+  .bio-list{display:grid; grid-template-columns:1fr 1fr; gap:10px 20px; font-size:0.86rem;}
+  .bio-list div span.k{display:block; color:var(--gray); font-size:0.7rem; text-transform:uppercase; letter-spacing:0.5px;}
+  .bio-list div span.v{font-weight:700; color:var(--ink);}
+  .photo-frame{width:100px; height:110px; border-radius:10px; object-fit:cover; border:3px solid var(--navy); justify-self:end;}
+  .photo-frame-ph{width:100px; height:110px; border-radius:10px; border:3px solid var(--navy); justify-self:end; background:var(--cream); display:flex; align-items:center; justify-content:center; color:var(--gray); font-size:0.7rem; text-align:center;}
+
+  .summary-strip{display:flex; gap:14px; margin:22px 0; flex-wrap:wrap;}
+  .summary-item{flex:1; min-width:130px; text-align:center; background:var(--cream); border-radius:10px; padding:12px 8px; border:1px solid var(--line);}
+  .summary-item .num{font-family:'Fraunces',serif; font-weight:800; font-size:1.3rem; color:var(--navy);}
+  .summary-item .lbl{font-size:0.68rem; text-transform:uppercase; color:var(--gray); letter-spacing:0.5px; margin-top:2px;}
+
+  .remark-box{background:var(--cream); border-left:4px solid var(--gold); border-radius:8px; padding:12px 16px; font-size:0.85rem; margin-top:10px;}
+  .remark-box b{color:var(--navy);}
+
+  .report-actions{display:flex; gap:10px; justify-content:center; margin-top:26px; flex-wrap:wrap;}
+  .sig-row{display:flex; justify-content:space-between; margin-top:44px; font-size:0.78rem; color:var(--gray);}
+  .sig-line{border-top:1px solid var(--ink); width:180px; padding-top:6px; text-align:center;}
+
+  @media print{
+    .no-print{display:none !important;}
+    body{background:#fff;}
+    .report-card{box-shadow:none; border:none; padding:0;}
+    .report-wrap{padding:0;}
+  }
+
+  /* Mobile students grid to cards */
+  @media(max-width:760px){
+    table.responsive-cards, table.responsive-cards thead{display:none;}
+    table.responsive-cards tbody, table.responsive-cards tr, table.responsive-cards td{display:block; width:100%;}
+    table.responsive-cards tr{border:1px solid var(--line); border-radius:10px; margin-bottom:10px; padding:8px 4px;}
+    table.responsive-cards td{border:none; padding:6px 12px; display:flex; justify-content:space-between; gap:10px;}
+    table.responsive-cards td::before{content:attr(data-label); font-weight:700; color:var(--navy); font-size:0.72rem; text-transform:uppercase;}
+  }
+
+  .footer-note{text-align:center; color:var(--gray); font-size:0.78rem; padding:26px 0; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast-root"></div>
+
+<script>
+/* ============================================================
+   BENBESS STAR ACADEMY — RESULT CHECKER
+   Data is stored centrally in Firebase Firestore, so every
+   device (admin, every teacher, every parent) sees the same
+   live data. Paste your project config below to connect.
+   ============================================================ */
+
+const LOGO_SRC = "data:image/jpeg;base64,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";
+
+/* ---------------- 1) PASTE YOUR FIREBASE CONFIG HERE ----------------
+   Firebase Console -> Project Settings -> General -> "Your apps" -> Web app -> SDK setup and configuration */
+const firebaseConfig = {
+  apiKey: "AIzaSyDqnbawOmsAIDE05zDcO4uJ3P2HIog7jkM",
+  authDomain: "school-result-checker.firebaseapp.com",
+  projectId: "school-result-checker",
+  storageBucket: "school-result-checker.firebasestorage.app",
+  messagingSenderId: "1094674433054",
+  appId: "1:1094674433054:web:66dc16bbaf6242bbbc1a0f",
+  measurementId: "G-S97G57LW02"
+};
+/* --------------------------------------------------------------------- */
+
+const CONFIG_IS_PLACEHOLDER = Object.values(firebaseConfig).some(v => String(v).startsWith('YOUR_'));
+
+let fbApp, fs;
+let fbReady = false;
+let listenersAttached = false;
+let DEMO_MODE = false;
+
+function defaultDB(){
+  return {
+    settings:{
+      schoolName:"Benbess Star Academy",
+      motto:"Benbess Perfect End",
+      term:"First Term",
+      year:"2025/2026",
+      adminUser:"admin",
+      adminPass:"admin123",
+      address:"Ghana",
+      headTeacher:"The Headmaster",
+      classes:["JHS 1","JHS 2","JHS 3"],
+      subjects:{
+        "JHS 1":["English Language","Mathematics","Integrated Science","Social Studies","R.M.E","Computing (ICT)","Ghanaian Language","French","Creative Arts & Design","Career Technology"],
+        "JHS 2":["English Language","Mathematics","Integrated Science","Social Studies","R.M.E","Computing (ICT)","Ghanaian Language","French","Creative Arts & Design","Career Technology"],
+        "JHS 3":["English Language","Mathematics","Integrated Science","Social Studies","R.M.E","Computing (ICT)","Ghanaian Language","French","Creative Arts & Design","Career Technology"]
+      },
+      counters:{"JHS 1":0,"JHS 2":0,"JHS 3":0}
+    },
+    students:[],
+    teachers:[],
+    results:{}
+  };
+}
+
+let DB = defaultDB();
+Object.defineProperty(DB, 'classes', { get(){ return DB.settings.classes; } });
+Object.defineProperty(DB, 'subjects', { get(){ return DB.settings.subjects; } });
+Object.defineProperty(DB, 'counters', { get(){ return DB.settings.counters; } });
+
+/* ---------------- Firestore wiring ---------------- */
+function initFirebase(){
+  if(CONFIG_IS_PLACEHOLDER){ renderSetupScreen(); return; }
+  try{
+    fbApp = firebase.initializeApp(firebaseConfig);
+    fs = firebase.firestore(fbApp);
+  }catch(e){
+    renderSetupScreen("Could not connect to Firebase: " + e.message);
+    return;
+  }
+  attachListeners();
+}
+
+function attachListeners(){
+  if(listenersAttached) return;
+  listenersAttached = true;
+  let gotSettings=false, gotStudents=false, gotTeachers=false, gotResults=false;
+  function checkReady(){
+    if(gotSettings && gotStudents && gotTeachers && gotResults && !fbReady){
+      fbReady = true;
+      go('landing');
+    }
+  }
+
+  fs.collection('settings').doc('main').onSnapshot(doc=>{
+    if(doc.exists){
+      DB.settings = Object.assign(defaultDB().settings, doc.data());
+    }else{
+      fs.collection('settings').doc('main').set(defaultDB().settings).catch(()=>{});
+    }
+    gotSettings = true; checkReady(); if(fbReady) render();
+  }, err=> renderSetupScreen("Firestore read error (settings): " + err.message));
+
+  fs.collection('students').onSnapshot(snap=>{
+    DB.students = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    gotStudents = true; checkReady(); if(fbReady) render();
+  }, err=> renderSetupScreen("Firestore read error (students): " + err.message));
+
+  fs.collection('teachers').onSnapshot(snap=>{
+    DB.teachers = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    gotTeachers = true; checkReady(); if(fbReady) render();
+  }, err=> renderSetupScreen("Firestore read error (teachers): " + err.message));
+
+  fs.collection('results').onSnapshot(snap=>{
+    const r = {};
+    snap.docs.forEach(d=>{
+      const data = d.data();
+      if(!data.studentId || !data.term || !data.year) return;
+      const tKey = termKey(data.term, data.year);
+      if(!r[data.studentId]) r[data.studentId] = {};
+      r[data.studentId][tKey] = {
+        subjects: data.subjects || {},
+        conduct: data.conduct || '',
+        interest: data.interest || '',
+        attendance: data.attendance || ''
+      };
+    });
+    DB.results = r;
+    gotResults = true; checkReady(); if(fbReady) render();
+  }, err=> renderSetupScreen("Firestore read error (results): " + err.message));
+}
+
+function resultDocId(studentId, term, year){
+  return `${studentId}__${String(term).replace(/\s+/g,'')}__${String(year).replace(/\//g,'-')}`;
+}
+
+function renderSetupScreen(errorMsg){
+  app.innerHTML = `
+  <div class="auth-wrap">
+    <div class="auth-card" style="max-width:560px;">
+      <div class="auth-head">
+        <img src="${LOGO_SRC}">
+        <h2>Connect Your Database</h2>
+        <p>This app stores all students, teachers and results in Firebase so everyone sees the same live data.</p>
+      </div>
+      ${errorMsg? `<div class="error-box">${esc(errorMsg)}</div>` : `<div class="error-box" style="background:#fdf3dc; color:var(--amber); border-color:#f0dfa8;">Firebase configuration has not been added to this file yet.</div>`}
+      <div style="font-size:0.86rem; line-height:1.7; color:var(--ink);">
+        <b>To finish setup:</b>
+        <ol style="padding-left:20px;">
+          <li>Create a free project at <b>console.firebase.google.com</b></li>
+          <li>Enable <b>Firestore Database</b> (start in test mode)</li>
+          <li>Add a <b>Web App</b> to the project and copy the config object</li>
+          <li>Open this HTML file in a text editor, find <code>firebaseConfig</code> near the top of the script, and paste your values in</li>
+          <li>Save and re-open (or re-upload) this file — it will connect automatically</li>
+        </ol>
+        Full step-by-step setup instructions were provided in the chat message alongside this file.
+      </div>
+      <button class="btn btn-primary btn-block" style="margin-top:18px;" onclick="startDemoMode()">${icon('eye')} Preview With Sample Data</button>
+      <p class="helptext" style="text-align:center; margin-top:8px;">No setup needed — explore the full app with sample students &amp; teachers. Nothing here is saved permanently.</p>
+    </div>
+  </div>`;
+}
+
+function startDemoMode(){
+  DEMO_MODE = true;
+  seedDemoData();
+  fbReady = true;
+  go('landing');
+}
+
+function seedDemoData(){
+  DB.settings = Object.assign(defaultDB().settings, {});
+  DB.teachers = [
+    {id:'demo-t1', name:'Mr. Kwame Owusu', username:'kowusu', password:'teach123', assignedClass:'JHS 1', subjects:['Mathematics','Integrated Science']},
+    {id:'demo-t2', name:'Mrs. Abena Mensah', username:'amensah', password:'teach456', assignedClass:'JHS 2', subjects:['English Language','Social Studies']}
+  ];
+  DB.students = [];
+  DB.results = {};
+  const names = {
+    'JHS 1': ['Kwabena Asante','Ama Serwaa','Yaw Boateng','Efua Owusu','Kojo Mensah'],
+    'JHS 2': ['Abena Darko','Kofi Appiah','Adjoa Nyarko','Kwesi Amoah','Akosua Frimpong'],
+    'JHS 3': ['Yaa Asantewaa','Kwame Nkrumah Jr','Afia Sarpong','Kwabena Ofori','Esi Bonsu']
+  };
+  DB.settings.counters = {"JHS 1":0,"JHS 2":0,"JHS 3":0};
+  Object.keys(names).forEach(cls=>{
+    names[cls].forEach((name,i)=>{
+      const id = genStudentId(cls);
+      const pin = String(10000+Math.floor(Math.random()*89999));
+      const gender = i%2===0 ? 'Male' : 'Female';
+      DB.students.push({id, pin, name, class:cls, gender, dob:'2011-03-14', phone:'024 000 0000', guardian:'Parent / Guardian', photo:null, dateAdded:new Date().toISOString()});
+    });
+  });
+  const tKey = currentTermKey();
+  const conductOptions = ['Excellent','Very Good','Good'];
+  const interestOptions = ['Sports','Reading','Debate','Art & Design','Music'];
+  DB.students.filter(s=>s.class==='JHS 1'||s.class==='JHS 2').forEach((s,idx)=>{
+    const subjects = DB.settings.subjects[s.class]||[];
+    if(!DB.results[s.id]) DB.results[s.id] = {};
+    const subjMap = {};
+    subjects.forEach(sub=>{
+      const homework = Math.floor(Math.random()*4)+6;
+      const classTest = Math.floor(Math.random()*6)+9;
+      const groupWork = Math.floor(Math.random()*4)+6;
+      const project = Math.floor(Math.random()*3)+2;
+      const exam = Math.floor(Math.random()*25)+30;
+      const caTotal = homework+classTest+groupWork+project;
+      const total = caTotal+exam;
+      const g = gradeInfo(total);
+      subjMap[sub] = {homework, classTest, groupWork, project, exam, caTotal, total, grade:g.grade, remark:g.remark};
+    });
+    DB.results[s.id][tKey] = {
+      subjects: subjMap,
+      conduct: conductOptions[idx % conductOptions.length],
+      interest: interestOptions[idx % interestOptions.length],
+      attendance: `${16 - (idx%3)}/16`
+    };
+  });
+}
+
+function renderLoadingScreen(){
+  app.innerHTML = `
+  <div class="auth-wrap">
+    <div class="auth-card" style="text-align:center;">
+      <img src="${LOGO_SRC}" style="width:54px; margin-bottom:14px;">
+      <h2 style="margin-bottom:8px;">Connecting…</h2>
+      <p class="helptext">Loading live school data from the database</p>
+    </div>
+  </div>`;
+}
+
+/* ---------------- App state ---------------- */
+let state = {
+  role: null,        // 'admin' | 'teacher' | 'student'
+  view: 'landing',
+  teacherId: null,
+  studentId: null,
+  adminAuthed: false,
+  editingStudent: null,
+  editingTeacher: null,
+  resultClass: null,
+  resultSubject: null,
+  reportStudentTerm: null
+};
+
+/* ---------------- Utilities ---------------- */
+function classAbbr(cls){
+  const m = cls.match(/JHS\s?(\d)/i);
+  return m ? "J"+m[1] : cls.replace(/\s+/g,'').slice(0,3).toUpperCase();
+}
+function genStudentId(cls){
+  DB.counters[cls] = (DB.counters[cls]||0) + 1;
+  const num = String(DB.counters[cls]).padStart(4,'0');
+  return `BSA-${classAbbr(cls)}-${num}`;
+}
+function genPin(){
+  let pin;
+  const existing = new Set(DB.students.map(s=>s.pin));
+  do{ pin = String(Math.floor(10000 + Math.random()*90000)); }while(existing.has(pin));
+  return pin;
+}
+function termKey(term, year){ return `${term}__${year}`; }
+function currentTermKey(){ return termKey(DB.settings.term, DB.settings.year); }
+function availableTermKeys(resultKeys){
+  const keys = resultKeys || Object.keys(DB.results).reduce((all, studentId)=>{
+    return all.concat(Object.keys(DB.results[studentId]||{}));
+  }, []);
+  const current = currentTermKey();
+  return Array.from(new Set(keys.concat(current))).sort((a,b)=>{
+    if(a===current) return -1;
+    if(b===current) return 1;
+    const [termA,yearA] = a.split('__');
+    const [termB,yearB] = b.split('__');
+    const endYearA = Number((yearA||'').match(/\d{4}/g)?.slice(-1)[0]) || 0;
+    const endYearB = Number((yearB||'').match(/\d{4}/g)?.slice(-1)[0]) || 0;
+    if(endYearA!==endYearB) return endYearB-endYearA;
+    const termOrder = ['First Term','Second Term','Third Term'];
+    return termOrder.indexOf(termB)-termOrder.indexOf(termA);
+  });
+}
+function termOptions(selectedKey, resultKeys){
+  return availableTermKeys(resultKeys).map(key=>{
+    const [term,year] = key.split('__');
+    return `<option value="${esc(key)}" ${key===selectedKey?'selected':''}>${esc(term)} · ${esc(year)}</option>`;
+  }).join('');
+}
+function icon(name, size=18){
+  const paths = {
+    shield:'<path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3Z"/><path d="m9 12 2 2 4-4"/>',
+    teacher:'<path d="M3 21v-2a4 4 0 0 1 4-4h3"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/><path d="M14 21v-2a4 4 0 0 1 4-4h2"/>',
+    student:'<circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/><path d="m3 7 9-4 9 4-9 4-9-4Z"/>',
+    chart:'<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-5 5"/>',
+    books:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>',
+    clipboard:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6a1.5 1.5 0 0 0-3-1 1.5 1.5 0 0 0-3 1Z"/><path d="M9 11h6M9 15h6"/>',
+    printer:'<path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/>',
+    settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4L5.3 15a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1L9 7.4h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1-.1 2Z"/>',
+    add:'<path d="M12 5v14M5 12h14"/>',
+    download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
+    search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+    inbox:'<path d="M4 4h16l2 11h-6l-2 3h-4l-2-3H2L4 4Z"/><path d="M2 15h6l2 3h4l2-3h6"/>',
+    save:'<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
+    trash:'<path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6"/><path d="M10 11v5m4-5v5"/>',
+    camera:'<path d="M14 4h-4L8 7H4a2 2 0 0 0-2 2v10h20V9a2 2 0 0 0-2-2h-4l-2-3Z"/><circle cx="12" cy="13" r="3"/>',
+    warning:'<path d="m10.3 3.9-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.1l-8-14a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/>',
+    check:'<path d="m5 12 4 4L19 6"/>',
+    close:'<path d="m18 6-12 12M6 6l12 12"/>',
+    eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'
+  };
+  return `<svg class="ui-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||''}</svg>`;
+}
+
+/* Continuous assessment component breakdown (sums to 40) + Exam (60) = Total 100 */
+const CA_COMPONENTS = [
+  {key:'homework', label:'Homework', max:10},
+  {key:'classTest', label:'Class Test', max:15},
+  {key:'groupWork', label:'Group Work', max:10},
+  {key:'project', label:'Project', max:5}
+];
+const EXAM_MAX = 60;
+const CA_MAX = CA_COMPONENTS.reduce((a,c)=>a+c.max,0);
+
+function gradeInfo(total){
+  if(total>=80) return {grade:"A", remark:"Excellent", cls:"badge-green"};
+  if(total>=70) return {grade:"B", remark:"Very Good", cls:"badge-green"};
+  if(total>=60) return {grade:"C", remark:"Good", cls:"badge-amber"};
+  if(total>=50) return {grade:"D", remark:"Credit", cls:"badge-amber"};
+  if(total>=40) return {grade:"E", remark:"Pass", cls:"badge-amber"};
+  return {grade:"F", remark:"Fail", cls:"badge-red"};
+}
+function overallRemark(avg){
+  if(avg>=80) return "An excellent performance this term. Keep up the outstanding work!";
+  if(avg>=70) return "A very good performance. Consistent effort will take you even further.";
+  if(avg>=60) return "A good performance overall. More effort will yield better results.";
+  if(avg>=50) return "A fair, credit-level performance. Increased study time is recommended.";
+  if(avg>=40) return "A pass. Serious improvement in study habits is strongly advised.";
+  return "This performance falls below standard. Extra classes and closer supervision are recommended.";
+}
+function ordinal(n){
+  const s=["th","st","nd","rd"], v=n%100;
+  return n+(s[(v-20)%10]||s[v]||s[0]);
+}
+function initials(name){
+  return (name||"?").split(" ").filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join("");
+}
+function slug(str){
+  return String(str).replace(/[^a-zA-Z0-9]/g,'_');
+}
+function esc(str){
+  return (str===undefined||str===null) ? "" : String(str).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+/* Safely embed a JS array/object literal inside a double-quoted HTML onclick="" attribute.
+   JSON.stringify() produces double-quotes which would otherwise terminate the attribute early. */
+function jsArrLit(val){
+  return JSON.stringify(val).replace(/"/g, '&quot;');
+}
+function toast(msg, isErr){
+  const root = document.getElementById('toast-root');
+  const t = document.createElement('div');
+  t.className='toast';
+  if(isErr) t.style.borderLeftColor = 'var(--red)';
+  t.innerHTML = `<span>${icon(isErr?'warning':'check')}</span><span>${esc(msg)}</span>`;
+  root.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transition='opacity .3s'; setTimeout(()=>t.remove(),300); }, 2600);
+}
+
+/* Compute results table (with positions) for a class+term */
+function computeClassResults(cls, tKey){
+  const studentsInClass = DB.students.filter(s=>s.class===cls);
+  const rows = studentsInClass.map(s=>{
+    const entry = (DB.results[s.id] && DB.results[s.id][tKey]) ? DB.results[s.id][tKey] : {subjects:{}, conduct:'', interest:'', attendance:''};
+    const rec = entry.subjects || {};
+    const subs = Object.keys(rec);
+    let sum=0, count=0;
+    subs.forEach(sub=>{ if(rec[sub] && typeof rec[sub].total==='number'){ sum+=rec[sub].total; count++; } });
+    const avg = count>0 ? (sum/count) : null;
+    return {student:s, rec, conduct:entry.conduct||'', interest:entry.interest||'', attendance:entry.attendance||'', avg, count};
+  });
+  const ranked = rows.filter(r=>r.avg!==null).sort((a,b)=>b.avg-a.avg);
+  ranked.forEach((r,i)=>{ r.position = i+1; });
+  const noData = rows.filter(r=>r.avg===null);
+  noData.forEach(r=>{ r.position = null; });
+  const all = ranked.concat(noData);
+  return {rows: all, classSize: studentsInClass.length};
+}
+
+function getStudentResult(studentId, tKey){
+  const s = DB.students.find(x=>x.id===studentId);
+  if(!s) return null;
+  const clsData = computeClassResults(s.class, tKey);
+  const row = clsData.rows.find(r=>r.student.id===studentId);
+  return {student:s, row, classSize: clsData.classSize};
+}
+
+/* ---------------- Rendering ---------------- */
+const app = document.getElementById('app');
+function render(){ app.innerHTML = views[state.view] ? views[state.view]() : views.landing(); afterRender(); }
+
+function go(view){ state.view = view; render(); window.scrollTo(0,0); }
+
+const views = {};
+
+/* ---------- Shared header for auth screens ---------- */
+function topBar(showBack){
+  return `
+  ${DEMO_MODE ? `<div style="background:var(--gold); color:var(--navy-deep); text-align:center; padding:7px 10px; font-size:0.8rem; font-weight:700; letter-spacing:0.3px;">${icon('eye')} PREVIEW MODE — showing sample data only. Nothing here is saved. Connect Firebase to go live.</div>` : ``}
+  <div class="brandbar">
+    <div class="brandbar-inner">
+      <img class="logo" src="${LOGO_SRC}" alt="logo">
+      <div>
+        <div class="brand-name">${esc(DB.settings.schoolName)}</div>
+        <div class="brand-sub">Result Checker Portal</div>
+      </div>
+      <div class="brandbar-right">
+        <span class="pill">${esc(DB.settings.term)} · ${esc(DB.settings.year)}</span>
+        ${showBack ? `<button class="btn-ghost" onclick="logout()">Exit</button>` : ``}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---------- Landing ---------- */
+views.landing = function(){
+  return `
+  ${topBar(false)}
+  <div class="container">
+    <div class="hero">
+      <img class="crest-hero" src="${LOGO_SRC}" alt="Benbess Star Academy crest">
+      <h1>${esc(DB.settings.schoolName)}</h1>
+      <p class="tag">Official online result checker for JHS 1, JHS 2 and JHS 3. Enter, manage and view terminal report cards securely, anywhere.</p>
+      <div class="ribbon">${esc(DB.settings.motto)}</div>
+    </div>
+    <div class="portal-grid">
+      <div class="portal-card">
+        <div class="portal-icon">${icon('shield',28)}</div>
+        <h3>Admin Dashboard</h3>
+        <p>Manage students, teachers, subjects and school-wide results. Auto-generate Student IDs and PINs.</p>
+        <button class="btn btn-navy btn-block" onclick="go('adminLogin')">Admin Login</button>
+      </div>
+      <div class="portal-card">
+        <div class="portal-icon">${icon('teacher',28)}</div>
+        <h3>Teacher Portal</h3>
+        <p>Enter class scores and exam scores for your assigned class and subjects each term.</p>
+        <button class="btn btn-navy btn-block" onclick="go('teacherLogin')">Teacher Login</button>
+      </div>
+      <div class="portal-card">
+        <div class="portal-icon">${icon('student',28)}</div>
+        <h3>Student / Parent Portal</h3>
+        <p>Check results using your Student ID and PIN. View, download and print the report card.</p>
+        <button class="btn btn-primary btn-block" onclick="go('studentLogin')">Check Result</button>
+      </div>
+    </div>
+    <p class="footer-note">© ${new Date().getFullYear()} ${esc(DB.settings.schoolName)} · ${esc(DB.settings.motto)}</p>
+  </div>`;
+};
+
+/* ---------- Admin Login ---------- */
+views.adminLogin = function(){
+  return `
+  ${topBar(false)}
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <a class="back-link" onclick="go('landing')">&larr; Back</a>
+      <div class="auth-head">
+        <img src="${LOGO_SRC}">
+        <h2>Admin Sign In</h2>
+        <p>Authorised school administrators only</p>
+      </div>
+      <div id="adminLoginError"></div>
+      <div class="field"><label>Username</label><input id="au" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="admin"></div>
+      <div class="field"><label>Password</label><input id="ap" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="••••••••"></div>
+      <button class="btn btn-primary btn-block" onclick="doAdminLogin()">Sign In</button>
+      <p class="helptext" style="text-align:center; margin-top:14px;">Default: admin / admin123 (change in Settings)</p>
+    </div>
+  </div>`;
+};
+function doAdminLogin(){
+  const u = document.getElementById('au').value.trim();
+  const p = document.getElementById('ap').value.trim();
+  if(u===DB.settings.adminUser.trim() && p===DB.settings.adminPass.trim()){
+    state.role='admin'; state.adminAuthed=true; go('adminHome');
+  }else{
+    document.getElementById('adminLoginError').innerHTML = `<div class="error-box">Invalid username or password.</div>`;
+  }
+}
+
+/* ---------- Teacher Login ---------- */
+views.teacherLogin = function(){
+  return `
+  ${topBar(false)}
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <a class="back-link" onclick="go('landing')">&larr; Back</a>
+      <div class="auth-head">
+        <img src="${LOGO_SRC}">
+        <h2>Teacher Sign In</h2>
+        <p>Enter the credentials provided by your administrator</p>
+      </div>
+      <div id="teacherLoginError"></div>
+      <div class="field"><label>Username</label><input id="tu" type="text" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <div class="field"><label>Password</label><input id="tp" type="password" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <button class="btn btn-primary btn-block" onclick="doTeacherLogin()">Sign In</button>
+    </div>
+  </div>`;
+};
+function doTeacherLogin(){
+  const u = document.getElementById('tu').value.trim();
+  const p = document.getElementById('tp').value.trim();
+  const byUsername = DB.teachers.find(x=>x.username.trim().toLowerCase()===u.toLowerCase());
+  if(!byUsername){
+    document.getElementById('teacherLoginError').innerHTML = `<div class="error-box">No teacher account found with that username. Ask the admin to double-check it under Teachers → Credentials.</div>`;
+    return;
+  }
+  if(byUsername.password.trim()!==p){
+    document.getElementById('teacherLoginError').innerHTML = `<div class="error-box">That password doesn't match the account for "${esc(byUsername.username)}". Ask the admin to re-check it under Teachers → Credentials.</div>`;
+    return;
+  }
+  state.role='teacher'; state.teacherId=byUsername.id; go('teacherHome');
+}
+
+/* ---------- Student Login ---------- */
+views.studentLogin = function(){
+  return `
+  ${topBar(false)}
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <a class="back-link" onclick="go('landing')">&larr; Back</a>
+      <div class="auth-head">
+        <img src="${LOGO_SRC}">
+        <h2>Check Your Result</h2>
+        <p>Enter the Student ID and PIN issued by the school</p>
+      </div>
+      <div id="studentLoginError"></div>
+      <div class="field"><label>Student ID</label><input id="sid" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. BSA-J1-0001" style="text-transform:uppercase"></div>
+      <div class="field"><label>PIN</label><input id="spin" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="numeric" placeholder="5-digit PIN" maxlength="5"></div>
+      <button class="btn btn-primary btn-block" onclick="doStudentLogin()">View Result</button>
+    </div>
+  </div>`;
+};
+function doStudentLogin(){
+  const id = document.getElementById('sid').value.trim().toUpperCase();
+  const pin = document.getElementById('spin').value.trim();
+  const s = DB.students.find(x=>x.id.toUpperCase()===id && x.pin===pin);
+  if(s){ state.role='student'; state.studentId=s.id; state._studentReportTerm=currentTermKey(); go('reportCard'); }
+  else{ document.getElementById('studentLoginError').innerHTML = `<div class="error-box">Student ID or PIN is incorrect. Please check with the school office.</div>`; }
+}
+
+function logout(){
+  state.role=null; state.adminAuthed=false; state.teacherId=null; state.studentId=null;
+  go('landing');
+}
+
+/* ============================================================
+   ADMIN DASHBOARD
+   ============================================================ */
+function adminShell(active, bodyHtml){
+  return `
+  ${topBar(true)}
+  <div class="dash">
+    <div class="sidebar">
+      <div class="side-user"><div class="name">${esc(DB.settings.adminUser)}</div><div class="role">Administrator</div></div>
+      <div class="navitem ${active==='home'?'active':''}" onclick="go('adminHome')">${icon('chart')} Overview</div>
+      <div class="navitem ${active==='students'?'active':''}" onclick="go('adminStudents')">${icon('student')} Students</div>
+      <div class="navitem ${active==='teachers'?'active':''}" onclick="go('adminTeachers')">${icon('teacher')} Teachers</div>
+      <div class="navitem ${active==='subjects'?'active':''}" onclick="go('adminSubjects')">${icon('books')} Subjects</div>
+      <div class="navitem ${active==='results'?'active':''}" onclick="go('adminResults')">${icon('clipboard')} Results Entry</div>
+      <div class="navitem ${active==='reports'?'active':''}" onclick="go('adminReports')">${icon('printer')} Reports</div>
+      <div class="navitem ${active==='settings'?'active':''}" onclick="go('adminSettings')">${icon('settings')} Settings</div>
+    </div>
+    <div class="content">${bodyHtml}</div>
+  </div>`;
+}
+
+views.adminHome = function(){
+  if(!state.adminAuthed) return views.adminLogin();
+  const totalStudents = DB.students.length;
+  const totalTeachers = DB.teachers.length;
+  const tKey = currentTermKey();
+  let entered = 0;
+  DB.classes.forEach(c=>{ const {rows} = computeClassResults(c, tKey); entered += rows.filter(r=>r.avg!==null).length; });
+  const byClass = DB.classes.map(c=>({c, n: DB.students.filter(s=>s.class===c).length}));
+  const body = `
+    <div class="page-head"><div><h2>Welcome back</h2><p>Overview of ${esc(DB.settings.schoolName)} — ${esc(DB.settings.term)}, ${esc(DB.settings.year)}</p></div>
+      <button class="btn btn-primary" onclick="openAddStudentModal()">+ Add Student</button>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="shield-badge">${totalStudents}</div><div><div class="stat-num">${totalStudents}</div><div class="stat-label">Total Students</div></div></div>
+      <div class="stat-card"><div class="shield-badge gold">${totalTeachers}</div><div><div class="stat-num">${totalTeachers}</div><div class="stat-label">Teachers</div></div></div>
+      <div class="stat-card"><div class="shield-badge">${DB.classes.length}</div><div><div class="stat-num">${DB.classes.length}</div><div class="stat-label">Classes</div></div></div>
+      <div class="stat-card"><div class="shield-badge gold">${entered}</div><div><div class="stat-num">${entered}</div><div class="stat-label">Results Recorded</div></div></div>
+    </div>
+    <div class="card">
+      <h3>Students Per Class</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Class</th><th>Students</th><th>Subjects</th><th>Results Entered (${esc(DB.settings.term)})</th><th></th></tr></thead>
+        <tbody>
+        ${byClass.map(x=>{
+          const {rows} = computeClassResults(x.c, tKey);
+          const done = rows.filter(r=>r.avg!==null).length;
+          return `<tr><td><b>${esc(x.c)}</b></td><td>${x.n}</td><td>${(DB.subjects[x.c]||[]).length}</td>
+            <td>${done}/${x.n}</td>
+            <td><button class="btn btn-outline btn-sm" onclick="state.resultClass='${x.c}'; go('adminResults')">Enter Scores</button></td></tr>`;
+        }).join('')}
+        </tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h3>Quick Actions</h3>
+      <div style="display:flex; gap:12px; flex-wrap:wrap;">
+        <button class="btn btn-navy" onclick="openAddStudentModal()">${icon('add')} Add Student</button>
+        <button class="btn btn-navy" onclick="openAddTeacherModal()">${icon('add')} Add Teacher</button>
+        <button class="btn btn-outline" onclick="go('adminReports')">${icon('printer')} Print Class Report Sheet</button>
+        <button class="btn btn-outline" onclick="go('adminSettings')">${icon('settings')} School Settings</button>
+      </div>
+    </div>
+  `;
+  return adminShell('home', body);
+};
+
+/* ------- Admin: Students ------- */
+views.adminStudents = function(){
+  if(!state.adminAuthed) return views.adminLogin();
+  const filterClass = state._studFilter || 'All';
+  const search = state._studSearch || '';
+  const query = search.trim().toLowerCase();
+  const classStudents = DB.students.filter(s=>filterClass==='All' || s.class===filterClass);
+  const list = classStudents.filter(s=>
+    [s.name,s.id,s.guardian,s.phone].join(' ').toLowerCase().includes(query)
+  );
+  const body = `
+    <div class="page-head"><div><h2>Students</h2><p>Manage student records across all classes</p></div>
+      <button class="btn btn-primary" onclick="openAddStudentModal()">+ Add Student</button>
+    </div>
+    <div class="toolbar">
+      <select id="studentClassFilter" onchange="state._studFilter=this.value; render()">
+        <option ${filterClass==='All'?'selected':''} value="All">All Classes</option>
+        ${DB.classes.map(c=>`<option value="${c}" ${filterClass===c?'selected':''}>${esc(c)}</option>`).join('')}
+      </select>
+      <input id="studentSearch" type="search" value="${esc(search)}" placeholder="Search name, ID, guardian or phone" oninput="filterStudentRows()">
+      <div class="spacer"></div>
+      <button class="btn btn-outline btn-sm" onclick="exportStudentRoster()">${icon('download')} Export Roster CSV</button>
+      <span class="helptext" id="studentCount">${list.length} student(s)</span>
+    </div>
+    <div class="card">
+      ${list.length===0 ? `<div class="empty-state"><div class="icon">${icon(classStudents.length && query?'search':'student',36)}</div>${classStudents.length && query?'No students match this search.':'No students yet. Click "Add Student" to get started.'}</div>` : `
+      <div class="table-wrap"><table class="responsive-cards">
+        <thead><tr><th>Photo</th><th>Name</th><th>Class</th><th>Student ID</th><th>PIN</th><th>Guardian</th><th>Actions</th></tr></thead>
+        <tbody id="studentTableBody">
+          ${list.map(s=>`
+          <tr data-student-search="${esc([s.name,s.id,s.guardian,s.phone].join(' ').toLowerCase())}">
+            <td data-label="Photo">${s.photo?`<img class="avatar" src="${s.photo}">`:`<div class="avatar-ph">${initials(s.name)}</div>`}</td>
+            <td data-label="Name"><b>${esc(s.name)}</b></td>
+            <td data-label="Class">${esc(s.class)}</td>
+            <td data-label="Student ID"><code>${esc(s.id)}</code></td>
+            <td data-label="PIN">${esc(s.pin)}</td>
+            <td data-label="Guardian">${esc(s.guardian||'-')}</td>
+            <td data-label="Actions">
+              <button class="btn btn-outline btn-sm" onclick="viewCredentials('${s.id}')">Credentials</button>
+              <button class="btn btn-outline btn-sm" onclick="openEditStudentModal('${s.id}')">Edit</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteStudent('${s.id}')">Delete</button>
+            </td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>
+      <div class="empty-state" id="studentSearchEmpty" style="display:none;"><div class="icon">${icon('search',36)}</div>No students match this search.</div>`}
+    </div>
+  `;
+  return adminShell('students', body);
+};
+
+function filterStudentRows(){
+  const query = document.getElementById('studentSearch').value.trim().toLowerCase();
+  state._studSearch = query;
+  const rows = Array.from(document.querySelectorAll('#studentTableBody tr'));
+  let visible = 0;
+  rows.forEach(row=>{
+    const matches = row.dataset.studentSearch.includes(query);
+    row.style.display = matches ? '' : 'none';
+    if(matches) visible++;
+  });
+  const count = document.getElementById('studentCount');
+  if(count) count.textContent = `${visible} student(s)`;
+  const empty = document.getElementById('studentSearchEmpty');
+  if(empty) empty.style.display = rows.length && visible===0 ? '' : 'none';
+}
+
+function exportStudentRoster(){
+  const filterClass = document.getElementById('studentClassFilter')?.value || 'All';
+  const query = (document.getElementById('studentSearch')?.value || '').trim().toLowerCase();
+  const students = DB.students.filter(s=>
+    (filterClass==='All' || s.class===filterClass) &&
+    [s.name,s.id,s.guardian,s.phone].join(' ').toLowerCase().includes(query)
+  );
+  if(!students.length){ toast('There are no students to export.', true); return; }
+  const rows = [
+    ['Student Name','Student ID','Class','Gender','Date of Birth','Guardian','Guardian Phone','Date Added'],
+    ...students.map(s=>[s.name,s.id,s.class,s.gender||'',s.dob||'',s.guardian||'',s.phone||'',s.dateAdded||''])
+  ];
+  downloadCsv(`${DB.settings.schoolName}_student_roster.csv`, rows);
+  toast(`Exported ${students.length} student(s). PINs are excluded from the roster file.`);
+}
+
+function openAddStudentModal(){
+  state.editingStudent = null;
+  renderStudentModal();
+}
+function openEditStudentModal(id){
+  state.editingStudent = DB.students.find(s=>s.id===id);
+  renderStudentModal();
+}
+function renderStudentModal(){
+  const s = state.editingStudent;
+  const html = `
+  <div class="modal-overlay" id="modalOverlay" onclick="if(event.target.id==='modalOverlay')closeModal()">
+    <div class="modal">
+      <button class="modal-close" onclick="closeModal()">${icon('close')}</button>
+      <h3>${s? 'Edit Student' : 'Add New Student'}</h3>
+      <div class="photo-upload" style="margin-bottom:16px;">
+        <img id="photoPreview" class="photo-preview" src="${s&&s.photo?s.photo:''}" style="${s&&s.photo?'':'display:none;'}">
+        <div id="photoPlaceholder" style="${s&&s.photo?'display:none;':''}" class="photo-preview" style="display:flex;align-items:center;justify-content:center;color:var(--gray);font-size:0.7rem;">No Photo</div>
+        <div>
+          <input type="file" id="studentPhotoInput" accept="image/*" onchange="handlePhotoUpload(this)">
+          <div class="helptext">Optional student photo (JPG/PNG)</div>
+        </div>
+      </div>
+      <div class="field"><label>Full Name</label><input id="stName" value="${s?esc(s.name):''}" placeholder="e.g. Ama Serwaa Owusu"></div>
+      <div class="field-row">
+        <div class="field"><label>Class</label>
+          <select id="stClass">${DB.classes.map(c=>`<option value="${c}" ${s&&s.class===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
+        </div>
+        <div class="field"><label>Gender</label>
+          <select id="stGender"><option ${s&&s.gender==='Male'?'selected':''}>Male</option><option ${s&&s.gender==='Female'?'selected':''}>Female</option></select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Date of Birth</label><input id="stDob" type="date" value="${s&&s.dob?s.dob:''}"></div>
+        <div class="field"><label>Guardian Phone</label><input id="stPhone" value="${s&&s.phone?esc(s.phone):''}" placeholder="0XX XXX XXXX"></div>
+      </div>
+      <div class="field"><label>Guardian / Parent Name</label><input id="stGuardian" value="${s&&s.guardian?esc(s.guardian):''}"></div>
+      ${!s?`<div class="helptext">A unique Student ID and secure PIN will be generated automatically upon saving.</div>`:''}
+      <button class="btn btn-primary btn-block" style="margin-top:16px;" onclick="saveStudent(${s?`'${s.id}'`:'null'})">${s?'Save Changes':'Add Student & Generate Credentials'}</button>
+    </div>
+  </div>`;
+  document.getElementById('modal-container')?.remove();
+  const div = document.createElement('div'); div.id='modal-container'; div.innerHTML = html;
+  document.body.appendChild(div);
+}
+let _pendingPhoto = null;
+function handlePhotoUpload(input){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const maxDim = 360;
+      let w = img.width, h = img.height;
+      if(w > h && w > maxDim){ h = Math.round(h*maxDim/w); w = maxDim; }
+      else if(h > maxDim){ w = Math.round(w*maxDim/h); h = maxDim; }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      _pendingPhoto = canvas.toDataURL('image/jpeg', 0.75);
+      document.getElementById('photoPreview').src = _pendingPhoto;
+      document.getElementById('photoPreview').style.display='block';
+      document.getElementById('photoPlaceholder').style.display='none';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function closeModal(){ document.getElementById('modal-container')?.remove(); _pendingPhoto=null; }
+
+async function saveStudent(existingId){
+  const name = document.getElementById('stName').value.trim();
+  const cls = document.getElementById('stClass').value;
+  const gender = document.getElementById('stGender').value;
+  const dob = document.getElementById('stDob').value;
+  const phone = document.getElementById('stPhone').value.trim();
+  const guardian = document.getElementById('stGuardian').value.trim();
+  if(!name){ toast("Please enter the student's full name.", true); return; }
+
+  if(DEMO_MODE){
+    if(existingId){
+      const s = DB.students.find(x=>x.id===existingId);
+      Object.assign(s, {name, class:cls, gender, dob, phone, guardian});
+      if(_pendingPhoto) s.photo = _pendingPhoto;
+      closeModal(); toast('Student updated (preview only).'); go('adminStudents');
+    }else{
+      const id = genStudentId(cls);
+      const pin = genPin();
+      DB.students.push({id, pin, name, class:cls, gender, dob, phone, guardian, photo:_pendingPhoto||null, dateAdded:new Date().toISOString()});
+      closeModal(); go('adminStudents');
+      setTimeout(()=>viewCredentials(id), 300);
+    }
+    return;
+  }
+
+  if(existingId){
+    const updates = {name, class:cls, gender, dob, phone, guardian};
+    if(_pendingPhoto) updates.photo = _pendingPhoto;
+    try{
+      await fs.collection('students').doc(existingId).update(updates);
+      closeModal();
+      toast('Student updated successfully.');
+      go('adminStudents');
+    }catch(e){ toast('Could not save changes: '+e.message, true); }
+  }else{
+    try{
+      const pin = genPin();
+      const newId = await fs.runTransaction(async (tx)=>{
+        const settingsRef = fs.collection('settings').doc('main');
+        const settingsSnap = await tx.get(settingsRef);
+        const settingsData = settingsSnap.exists ? settingsSnap.data() : defaultDB().settings;
+        const counters = Object.assign({}, settingsData.counters||{});
+        counters[cls] = (counters[cls]||0) + 1;
+        const num = String(counters[cls]).padStart(4,'0');
+        const id = `BSA-${classAbbr(cls)}-${num}`;
+        const studentRef = fs.collection('students').doc(id);
+        tx.set(studentRef, {pin, name, class:cls, gender, dob, phone, guardian, photo:_pendingPhoto||null, dateAdded:new Date().toISOString()});
+        tx.set(settingsRef, Object.assign({}, settingsData, {counters}), {merge:true});
+        return id;
+      });
+      closeModal();
+      go('adminStudents');
+      setTimeout(()=>viewCredentials(newId), 300);
+    }catch(e){ toast('Could not add student: '+e.message, true); }
+  }
+}
+async function deleteStudent(id){
+  if(!confirm('Delete this student and all their results? This cannot be undone.')) return;
+  if(DEMO_MODE){
+    DB.students = DB.students.filter(s=>s.id!==id);
+    delete DB.results[id];
+    toast('Student deleted (preview only).'); go('adminStudents');
+    return;
+  }
+  try{
+    await fs.collection('students').doc(id).delete();
+    const snap = await fs.collection('results').where('studentId','==',id).get();
+    const batch = fs.batch();
+    snap.docs.forEach(d=>batch.delete(d.ref));
+    await batch.commit();
+    toast('Student deleted.');
+    go('adminStudents');
+  }catch(e){ toast('Could not delete student: '+e.message, true); }
+}
+function viewCredentials(id){
+  const s = DB.students.find(x=>x.id===id);
+  if(!s) return;
+  const html = `
+  <div class="modal-overlay" id="modalOverlay" onclick="if(event.target.id==='modalOverlay')closeModal()">
+    <div class="modal" style="max-width:420px; text-align:center;">
+      <button class="modal-close" onclick="closeModal()">${icon('close')}</button>
+      <h3>Login Credentials</h3>
+      <p class="helptext">Share these with the student's parent/guardian to check results.</p>
+      <div class="credential-box">
+        <div style="font-weight:700; margin-bottom:8px;">${esc(s.name)}</div>
+        <label>Student ID</label>
+        <div class="cid">${esc(s.id)}</div>
+        <label>PIN</label>
+        <div class="cpin">${esc(s.pin)}</div>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-outline btn-block" onclick="printSlip('${s.id}')">${icon('printer')} Print Slip</button>
+        <button class="btn btn-navy btn-block" onclick="closeModal()">Done</button>
+      </div>
+    </div>
+  </div>`;
+  document.getElementById('modal-container')?.remove();
+  const div = document.createElement('div'); div.id='modal-container'; div.innerHTML = html;
+  document.body.appendChild(div);
+}
+function printSlip(id){
+  const s = DB.students.find(x=>x.id===id);
+  const w = window.open('', '_blank');
+  w.document.write(`
+    <html><head><title>Login Slip - ${esc(s.name)}</title>
+    <style>
+      body{font-family:Arial,sans-serif; padding:40px; display:flex; align-items:center; justify-content:center; height:100vh;}
+      .slip{border:2px solid #122552; border-radius:14px; padding:30px 40px; text-align:center; width:360px;}
+      img{width:60px; margin-bottom:10px;}
+      h2{color:#122552; margin:6px 0;}
+      .id{font-size:1.3rem; font-weight:bold; color:#122552; letter-spacing:1px; margin:10px 0 2px;}
+      .pin{font-size:1.6rem; font-weight:bold; letter-spacing:6px; margin:2px 0 10px;}
+      .lbl{font-size:0.7rem; text-transform:uppercase; color:#777; letter-spacing:1px;}
+    </style></head>
+    <body onload="window.print()">
+      <div class="slip">
+        <img src="${LOGO_SRC}">
+        <h2>${esc(DB.settings.schoolName)}</h2>
+        <p style="margin:0 0 14px; font-size:0.85rem;">Result Checker Login Details</p>
+        <p style="font-weight:600;">${esc(s.name)} — ${esc(s.class)}</p>
+        <div class="lbl">Student ID</div><div class="id">${esc(s.id)}</div>
+        <div class="lbl">PIN</div><div class="pin">${esc(s.pin)}</div>
+        <p style="font-size:0.72rem; color:#888; margin-top:14px;">Keep this slip safe. Use these details to check results online.</p>
+      </div>
+    </body></html>`);
+  w.document.close();
+}
+
+/* ------- Admin: Teachers ------- */
+views.adminTeachers = function(){
+  if(!state.adminAuthed) return views.adminLogin();
+  const body = `
+    <div class="page-head"><div><h2>Teachers</h2><p>Manage teacher accounts and class/subject assignments</p></div>
+      <button class="btn btn-primary" onclick="openAddTeacherModal()">+ Add Teacher</button>
+    </div>
+    <div class="card">
+      ${DB.teachers.length===0 ? `<div class="empty-state"><div class="icon">${icon('teacher',36)}</div>No teachers added yet.</div>` : `
+      <div class="table-wrap"><table class="responsive-cards">
+        <thead><tr><th>Name</th><th>Username</th><th>Assigned Class</th><th>Subjects</th><th>Actions</th></tr></thead>
+        <tbody>
+        ${DB.teachers.map(t=>`
+          <tr>
+            <td data-label="Name"><b>${esc(t.name)}</b></td>
+            <td data-label="Username"><code>${esc(t.username)}</code></td>
+            <td data-label="Class">${esc(t.assignedClass||'-')}</td>
+            <td data-label="Subjects">${(t.subjects||[]).map(s=>`<span class="badge badge-navy" style="margin:2px;">${esc(s)}</span>`).join(' ')||'-'}</td>
+            <td data-label="Actions">
+              <button class="btn btn-outline btn-sm" onclick="viewTeacherCredentials('${t.id}')">Credentials</button>
+              <button class="btn btn-outline btn-sm" onclick="openEditTeacherModal('${t.id}')">Edit</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteTeacher('${t.id}')">Delete</button>
+            </td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>`}
+    </div>
+  `;
+  return adminShell('teachers', body);
+};
+function openAddTeacherModal(){ state.editingTeacher=null; renderTeacherModal(); }
+function openEditTeacherModal(id){ state.editingTeacher = DB.teachers.find(t=>t.id===id); renderTeacherModal(); }
+function renderTeacherModal(){
+  const t = state.editingTeacher;
+  const cls = t?t.assignedClass:(DB.classes[0]||'');
+  const subjOptions = DB.subjects[cls]||[];
+  const html = `
+  <div class="modal-overlay" id="modalOverlay" onclick="if(event.target.id==='modalOverlay')closeModal()">
+    <div class="modal">
+      <button class="modal-close" onclick="closeModal()">${icon('close')}</button>
+      <h3>${t?'Edit Teacher':'Add New Teacher'}</h3>
+      <div class="field"><label>Full Name</label><input id="tName" value="${t?esc(t.name):''}"></div>
+      <div class="field-row">
+        <div class="field"><label>Username</label><input id="tUser" value="${t?esc(t.username):''}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+        <div class="field"><label>Password</label><input id="tPass" value="${t?esc(t.password):''}" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="set a password"></div>
+      </div>
+      <div class="field"><label>Assigned Class</label>
+        <select id="tClass" onchange="refreshTeacherSubjectOptions()">
+          ${DB.classes.map(c=>`<option value="${c}" ${cls===c?'selected':''}>${esc(c)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field"><label>Subjects Taught</label>
+        <div id="tSubjectsWrap" style="display:flex; flex-wrap:wrap; gap:8px; border:1.5px solid var(--line); border-radius:9px; padding:10px;">
+          ${subjOptions.map(s=>`<label style="display:flex; align-items:center; gap:5px; font-size:0.82rem; background:var(--cream); padding:5px 10px; border-radius:100px;">
+            <input type="checkbox" value="${esc(s)}" ${t&&(t.subjects||[]).includes(s)?'checked':''}> ${esc(s)}</label>`).join('')}
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" style="margin-top:14px;" onclick="saveTeacher(${t?`'${t.id}'`:'null'})">${t?'Save Changes':'Add Teacher'}</button>
+    </div>
+  </div>`;
+  document.getElementById('modal-container')?.remove();
+  const div = document.createElement('div'); div.id='modal-container'; div.innerHTML = html;
+  document.body.appendChild(div);
+}
+function refreshTeacherSubjectOptions(){
+  const cls = document.getElementById('tClass').value;
+  const subjOptions = DB.subjects[cls]||[];
+  document.getElementById('tSubjectsWrap').innerHTML = subjOptions.map(s=>`<label style="display:flex; align-items:center; gap:5px; font-size:0.82rem; background:var(--cream); padding:5px 10px; border-radius:100px;">
+    <input type="checkbox" value="${esc(s)}"> ${esc(s)}</label>`).join('');
+}
+async function saveTeacher(existingId){
+  const name = document.getElementById('tName').value.trim();
+  const username = document.getElementById('tUser').value.trim();
+  const password = document.getElementById('tPass').value.trim();
+  const assignedClass = document.getElementById('tClass').value;
+  const subjects = Array.from(document.querySelectorAll('#tSubjectsWrap input:checked')).map(el=>el.value);
+  if(!name || !username || !password){ toast('Please fill in name, username and password.', true); return; }
+  const dupe = DB.teachers.find(t=>t.username.toLowerCase()===username.toLowerCase() && t.id!==existingId);
+  if(dupe){ toast('That username is already taken.', true); return; }
+
+  if(DEMO_MODE){
+    if(existingId){
+      const t = DB.teachers.find(x=>x.id===existingId);
+      Object.assign(t, {name, username, password, assignedClass, subjects});
+      closeModal(); toast('Teacher updated (preview only).'); go('adminTeachers');
+    }else{
+      const id = 'demo-t'+Date.now();
+      DB.teachers.push({id, name, username, password, assignedClass, subjects});
+      closeModal(); go('adminTeachers');
+      setTimeout(()=>viewTeacherCredentials(id), 300);
+    }
+    return;
+  }
+
+  try{
+    if(existingId){
+      await fs.collection('teachers').doc(existingId).update({name, username, password, assignedClass, subjects});
+      closeModal(); toast('Teacher updated.'); go('adminTeachers');
+    }else{
+      const ref = await fs.collection('teachers').add({name, username, password, assignedClass, subjects});
+      closeModal(); go('adminTeachers');
+      setTimeout(()=>viewTeacherCredentials(ref.id), 300);
+    }
+  }catch(e){ toast('Could not save teacher: '+e.message, true); }
+}
+function viewTeacherCredentials(id){
+  const t = DB.teachers.find(x=>x.id===id);
+  if(!t) return;
+  const html = `
+  <div class="modal-overlay" id="modalOverlay" onclick="if(event.target.id==='modalOverlay')closeModal()">
+    <div class="modal" style="max-width:420px; text-align:center;">
+      <button class="modal-close" onclick="closeModal()">${icon('close')}</button>
+      <h3>Teacher Login Credentials</h3>
+      <p class="helptext">Share these with the teacher so they can sign in to the Teacher Portal.</p>
+      <div class="credential-box">
+        <div style="font-weight:700; margin-bottom:8px;">${esc(t.name)}</div>
+        <label>Username</label>
+        <div class="cid">${esc(t.username)}</div>
+        <label>Password</label>
+        <div class="cpin">${esc(t.password)}</div>
+        <div style="margin-top:10px; font-size:0.72rem; color:rgba(255,255,255,0.7);">${esc(t.assignedClass||'No class assigned')}${(t.subjects||[]).length? ' · '+t.subjects.join(', '):''}</div>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-outline btn-block" onclick="printTeacherSlip('${t.id}')">${icon('printer')} Print Slip</button>
+        <button class="btn btn-navy btn-block" onclick="closeModal()">Done</button>
+      </div>
+    </div>
+  </div>`;
+  document.getElementById('modal-container')?.remove();
+  const div = document.createElement('div'); div.id='modal-container'; div.innerHTML = html;
+  document.body.appendChild(div);
+}
+function printTeacherSlip(id){
+  const t = DB.teachers.find(x=>x.id===id);
+  const w = window.open('', '_blank');
+  w.document.write(`
+    <html><head><title>Login Slip - ${esc(t.name)}</title>
+    <style>
+      body{font-family:Arial,sans-serif; padding:40px; display:flex; align-items:center; justify-content:center; height:100vh;}
+      .slip{border:2px solid #122552; border-radius:14px; padding:30px 40px; text-align:center; width:360px;}
+      img{width:60px; margin-bottom:10px;}
+      h2{color:#122552; margin:6px 0;}
+      .id{font-size:1.3rem; font-weight:bold; color:#122552; letter-spacing:1px; margin:10px 0 2px;}
+      .pin{font-size:1.6rem; font-weight:bold; letter-spacing:3px; margin:2px 0 10px;}
+      .lbl{font-size:0.7rem; text-transform:uppercase; color:#777; letter-spacing:1px;}
+    </style></head>
+    <body onload="window.print()">
+      <div class="slip">
+        <img src="${LOGO_SRC}">
+        <h2>${esc(DB.settings.schoolName)}</h2>
+        <p style="margin:0 0 14px; font-size:0.85rem;">Teacher Portal Login Details</p>
+        <p style="font-weight:600;">${esc(t.name)} — ${esc(t.assignedClass||'')}</p>
+        <div class="lbl">Username</div><div class="id">${esc(t.username)}</div>
+        <div class="lbl">Password</div><div class="pin">${esc(t.password)}</div>
+        <p style="font-size:0.72rem; color:#888; margin-top:14px;">Keep this slip safe. Use these details to sign in to the Teacher Portal.</p>
+      </div>
+    </body></html>`);
+  w.document.close();
+}
+async function deleteTeacher(id){
+  if(!confirm('Delete this teacher account?')) return;
+  if(DEMO_MODE){
+    DB.teachers = DB.teachers.filter(t=>t.id!==id);
+    toast('Teacher removed (preview only).'); go('adminTeachers');
+    return;
+  }
+  try{
+    await fs.collection('teachers').doc(id).delete();
+    toast('Teacher removed.'); go('adminTeachers');
+  }catch(e){ toast('Could not delete teacher: '+e.message, true); }
+}
+
+/* ------- Admin: Subjects ------- */
+views.adminSubjects = function(){
+  if(!state.adminAuthed) return views.adminLogin();
+  const cls = state._subjClass || DB.classes[0];
+  const list = DB.subjects[cls]||[];
+  const body = `
+    <div class="page-head"><div><h2>Subjects</h2><p>Manage the subject list examined per class</p></div></div>
+    <div class="toolbar">
+      <select onchange="state._subjClass=this.value; render()">
+        ${DB.classes.map(c=>`<option value="${c}" ${cls===c?'selected':''}>${esc(c)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="card">
+      <h3>${esc(cls)} Subjects</h3>
+      <div style="display:flex; gap:10px; margin-bottom:16px;">
+        <input id="newSubjInput" placeholder="e.g. Physical Education" style="flex:1; padding:10px 13px; border:1.5px solid var(--line); border-radius:9px;">
+        <button class="btn btn-navy" onclick="addSubject('${cls}')">Add Subject</button>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:10px;">
+        ${list.map(s=>`<span class="badge badge-navy" style="font-size:0.8rem; padding:7px 14px; display:flex; align-items:center; gap:8px;">${esc(s)} <button style="background:none;border:none;color:var(--red);font-weight:800;cursor:pointer;" onclick="removeSubject('${cls}','${esc(s).replace(/'/g,"\\'")}')">${icon('close',14)}</button></span>`).join('')}
+      </div>
+    </div>
+  `;
+  return adminShell('subjects', body);
+};
+async function addSubject(cls){
+  const val = document.getElementById('newSubjInput').value.trim();
+  if(!val) return;
+  const current = DB.settings.subjects[cls]||[];
+  if(current.includes(val)){ toast('Subject already exists.', true); return; }
+  const updated = current.concat([val]);
+  if(DEMO_MODE){
+    DB.settings.subjects[cls] = updated;
+    toast('Subject added (preview only).'); go('adminSubjects');
+    return;
+  }
+  try{
+    await fs.collection('settings').doc('main').update({[`subjects.${cls}`]: updated});
+    toast('Subject added.'); go('adminSubjects');
+  }catch(e){ toast('Could not add subject: '+e.message, true); }
+}
+async function removeSubject(cls, subj){
+  if(!confirm(`Remove "${subj}" from ${cls}? Existing scores for it will remain but hidden from entry.`)) return;
+  const updated = (DB.settings.subjects[cls]||[]).filter(s=>s!==subj);
+  if(DEMO_MODE){
+    DB.settings.subjects[cls] = updated;
+    toast('Subject removed (preview only).'); go('adminSubjects');
+    return;
+  }
+  try{
+    await fs.collection('settings').doc('main').update({[`subjects.${cls}`]: updated});
+    toast('Subject removed.'); go('adminSubjects');
+  }catch(e){ toast('Could not remove subject: '+e.message, true); }
+}
+
+/* ------- Admin: Results Entry (override for any class) ------- */
+views.adminResults = function(){
+  if(!state.adminAuthed) return views.adminLogin();
+  const cls = state.resultClass || DB.classes[0];
+  const subj = state.resultSubject || (DB.subjects[cls]||[])[0];
+  const body = resultEntryBody(cls, subj, true);
+  return adminShell('results', body);
+};
+function recalcRow(sid){
+  let caSum = 0;
+  CA_COMPONENTS.forEach(c=>{
+    const el = document.getElementById(`sc_${c.key}_${sid}`);
+    const v = el && el.value!=='' ? Math.max(0, Math.min(c.max, Number(el.value))) : 0;
+    caSum += v;
+  });
+  const exEl = document.getElementById(`sc_exam_${sid}`);
+  const ex = exEl && exEl.value!=='' ? Math.max(0, Math.min(EXAM_MAX, Number(exEl.value))) : 0;
+  const total = caSum + ex;
+  const g = gradeInfo(total);
+  const totEl = document.getElementById('tot_'+sid);
+  const grdEl = document.getElementById('grd_'+sid);
+  if(totEl) totEl.textContent = total;
+  if(grdEl) grdEl.innerHTML = `<span class="badge badge-navy">${g.grade}</span>`;
+}
+function resultEntryBody(cls, subj, isAdmin){
+  const students = DB.students.filter(s=>s.class===cls);
+  const tKey = currentTermKey();
+  const classOptions = isAdmin ? DB.classes : [cls];
+  const subjOptions = DB.subjects[cls]||[];
+  return `
+    <div class="page-head"><div><h2>Results Entry</h2><p>${esc(DB.settings.term)}, ${esc(DB.settings.year)} — ${CA_COMPONENTS.map(c=>`${c.label} /${c.max}`).join(' + ')} + Exam /${EXAM_MAX} = Total /100</p></div></div>
+    <div class="toolbar">
+      ${isAdmin?`<select onchange="state.resultClass=this.value; state.resultSubject=null; go('adminResults')">
+        ${classOptions.map(c=>`<option value="${c}" ${cls===c?'selected':''}>${esc(c)}</option>`).join('')}
+      </select>`:''}
+      <select id="subjSelect" onchange="${isAdmin?'state.resultSubject':'state.teacherResultSubject'}=this.value; go('${isAdmin?'adminResults':'teacherResults'}')">
+        ${subjOptions.map(s=>`<option value="${s}" ${subj===s?'selected':''}>${esc(s)}</option>`).join('')}
+      </select>
+      <div class="spacer"></div>
+      <span class="helptext">${students.length} student(s) in ${esc(cls)}</span>
+    </div>
+    <div class="card">
+      ${students.length===0? `<div class="empty-state"><div class="icon">${icon('inbox',36)}</div>No students in this class yet.</div>` : subjOptions.length===0 ? `<div class="empty-state"><div class="icon">${icon('books',36)}</div>No subjects configured for this class yet.</div>` : `
+      <div class="table-wrap"><table class="responsive-cards">
+        <thead><tr><th>Student</th>${CA_COMPONENTS.map(c=>`<th>${c.label}<br>(/${c.max})</th>`).join('')}<th>Exam<br>(/${EXAM_MAX})</th><th>Total</th><th>Grade</th></tr></thead>
+        <tbody id="scoreBody">
+          ${students.map(s=>{
+            const rec = (DB.results[s.id] && DB.results[s.id][tKey] && DB.results[s.id][tKey].subjects && DB.results[s.id][tKey].subjects[subj]) || {};
+            return `<tr>
+              <td data-label="Student">${s.photo?`<img class="avatar" style="margin-right:8px;" src="${s.photo}">`:''}${esc(s.name)}</td>
+              ${CA_COMPONENTS.map(c=>`<td data-label="${c.label}"><input type="number" min="0" max="${c.max}" class="score-input" id="sc_${c.key}_${s.id}" value="${rec[c.key]!==undefined?rec[c.key]:''}" oninput="recalcRow('${s.id}')"></td>`).join('')}
+              <td data-label="Exam"><input type="number" min="0" max="${EXAM_MAX}" class="score-input" id="sc_exam_${s.id}" value="${rec.exam!==undefined?rec.exam:''}" oninput="recalcRow('${s.id}')"></td>
+              <td data-label="Total"><b id="tot_${s.id}">${rec.total!==undefined?rec.total:'-'}</b></td>
+              <td data-label="Grade"><span id="grd_${s.id}">${rec.grade?`<span class="badge badge-navy">${rec.grade}</span>`:'-'}</span></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table></div>
+      <button class="btn btn-primary" style="margin-top:18px;" onclick="saveResults('${cls}','${subj.replace(/'/g,"\\'")}', ${jsArrLit(students.map(s=>s.id))})">${icon('save')} Save Scores</button>
+      `}
+    </div>
+  `;
+}
+async function saveResults(cls, subj, studentIds){
+  const tKey = currentTermKey();
+  const batch = DEMO_MODE ? null : fs.batch();
+  let count=0;
+  studentIds.forEach(sid=>{
+    let caSum = 0;
+    const compScores = {};
+    let anyEntered = false;
+    CA_COMPONENTS.forEach(c=>{
+      const el = document.getElementById(`sc_${c.key}_${sid}`);
+      if(!el) return;
+      const raw = el.value;
+      const v = raw==='' ? 0 : Math.max(0, Math.min(c.max, Number(raw)));
+      if(raw!=='') anyEntered = true;
+      compScores[c.key] = v;
+      caSum += v;
+    });
+    const exEl = document.getElementById(`sc_exam_${sid}`);
+    const exRaw = exEl ? exEl.value : '';
+    const exam = exRaw==='' ? 0 : Math.max(0, Math.min(EXAM_MAX, Number(exRaw)));
+    if(exRaw!=='') anyEntered = true;
+    if(!anyEntered) return;
+
+    const total = caSum + exam;
+    const g = gradeInfo(total);
+    const subjectData = Object.assign({}, compScores, {exam, caTotal:caSum, total, grade:g.grade, remark:g.remark});
+
+    const existingEntry = (DB.results[sid] && DB.results[sid][tKey]) ? DB.results[sid][tKey] : {subjects:{}, conduct:'', interest:'', attendance:''};
+    const merged = Object.assign({}, existingEntry.subjects||{}, {[subj]: subjectData});
+
+    if(DEMO_MODE){
+      if(!DB.results[sid]) DB.results[sid] = {};
+      DB.results[sid][tKey] = Object.assign({}, existingEntry, {subjects: merged});
+    }else{
+      const docId = resultDocId(sid, DB.settings.term, DB.settings.year);
+      const docRef = fs.collection('results').doc(docId);
+      batch.set(docRef, {studentId:sid, term:DB.settings.term, year:DB.settings.year, subjects:merged}, {merge:true});
+    }
+    count++;
+  });
+
+  if(DEMO_MODE){
+    toast(`Saved scores for ${count} student(s) in ${subj} (preview only).`);
+    if(state.role==='admin') go('adminResults'); else go('teacherResults');
+    return;
+  }
+  try{
+    await batch.commit();
+    toast(`Saved scores for ${count} student(s) in ${subj}.`);
+    if(state.role==='admin') go('adminResults'); else go('teacherResults');
+  }catch(e){ toast('Could not save scores: '+e.message, true); }
+}
+
+/* ------- Admin: Reports ------- */
+views.adminReports = function(){
+  if(!state.adminAuthed) return views.adminLogin();
+  const cls = state.resultClass || DB.classes[0];
+  const tKey = state._adminReportTerm || currentTermKey();
+  const [reportTerm,reportYear] = tKey.split('__');
+  const {rows} = computeClassResults(cls, tKey);
+  const body = `
+    <div class="page-head"><div><h2>Reports</h2><p>Class result sheet with computed positions — ${esc(reportTerm)}, ${esc(reportYear)}</p></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-outline no-print" onclick="downloadClassResultsCsv(${jsArrLit(cls)}, ${jsArrLit(tKey)})">${icon('download')} Download CSV</button>
+        <button class="btn btn-outline no-print" onclick="window.print()">${icon('printer')} Print This Sheet</button>
+      </div>
+    </div>
+    <div class="toolbar no-print">
+      <select onchange="state.resultClass=this.value; go('adminReports')">
+        ${DB.classes.map(c=>`<option value="${c}" ${cls===c?'selected':''}>${esc(c)}</option>`).join('')}
+      </select>
+      <select aria-label="Academic term and year" onchange="state._adminReportTerm=this.value; go('adminReports')">
+        ${termOptions(tKey)}
+      </select>
+    </div>
+    <div class="card">
+      <h3>${esc(cls)} — Class Result Sheet</h3>
+      ${rows.length===0? `<div class="empty-state"><div class="icon">${icon('inbox',36)}</div>No students in this class.</div>` : `
+      <div class="table-wrap"><table class="responsive-cards">
+        <thead><tr><th>Pos.</th><th>Student</th><th>Student ID</th><th>Subjects Graded</th><th>Average</th><th>Actions</th></tr></thead>
+        <tbody>
+          ${rows.map(r=>`
+          <tr>
+            <td data-label="Position">${r.position? `<span class="shield-badge small">${r.position}</span>` : '-'}</td>
+            <td data-label="Student">${esc(r.student.name)}</td>
+            <td data-label="Student ID"><code>${esc(r.student.id)}</code></td>
+            <td data-label="Subjects">${r.count}</td>
+            <td data-label="Average">${r.avg!==null? r.avg.toFixed(1)+'%' : '-'}</td>
+            <td data-label="Actions" class="no-print"><button class="btn btn-outline btn-sm" onclick="openReportFor('${r.student.id}')">View Report Card</button></td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>`}
+    </div>
+  `;
+  return adminShell('reports', body);
+};
+function openReportFor(studentId){
+  const tKey = state.role==='admin' ? (state._adminReportTerm||currentTermKey()) : (state._teacherStandingsTerm||currentTermKey());
+  state.reportStudentTerm = {studentId, tKey, returnView: state.role==='admin'?'adminReports':'teacherHome', returnRole: state.role};
+  go('reportCard');
+}
+
+/* ------- Admin: Settings ------- */
+views.adminSettings = function(){
+  if(!state.adminAuthed) return views.adminLogin();
+  const s = DB.settings;
+  const body = `
+    <div class="page-head"><div><h2>Settings</h2><p>School information, academic term and admin credentials</p></div></div>
+    <div class="card">
+      <h3>School Information</h3>
+      <div class="field-row">
+        <div class="field"><label>School Name</label><input id="setName" value="${esc(s.schoolName)}"></div>
+        <div class="field"><label>Motto</label><input id="setMotto" value="${esc(s.motto)}"></div>
+      </div>
+      <div class="field"><label>Head Teacher / Headmaster Name</label><input id="setHead" value="${esc(s.headTeacher)}"></div>
+    </div>
+    <div class="card">
+      <h3>Academic Period</h3>
+      <div class="field-row">
+        <div class="field"><label>Current Term</label>
+          <select id="setTerm">
+            ${["First Term","Second Term","Third Term"].map(t=>`<option ${s.term===t?'selected':''}>${t}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field"><label>Academic Year</label><input id="setYear" value="${esc(s.year)}" placeholder="2025/2026"></div>
+      </div>
+      <p class="helptext">Changing the current term or academic year starts a new results sheet. Previously saved results remain available to administrators, teachers and students in their period selectors.</p>
+    </div>
+    <div class="card">
+      <h3>Admin Credentials</h3>
+      <div class="field-row">
+        <div class="field"><label>Admin Username</label><input id="setAU" value="${esc(s.adminUser)}"></div>
+        <div class="field"><label>Admin Password</label><input id="setAP" value="${esc(s.adminPass)}"></div>
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="saveSettings()">${icon('save')} Save Settings</button>
+    <div class="card" style="margin-top:26px; border-color:#f3c6c1;">
+      <h3 style="color:var(--red);">Danger Zone</h3>
+      <p class="helptext" style="margin-bottom:12px;">This permanently erases all students, teachers and results. School details, subjects, academic period and admin credentials will be kept.</p>
+      <button class="btn btn-danger" onclick="resetAllData()">${icon('trash')} Reset All Data</button>
+    </div>
+  `;
+  return adminShell('settings', body);
+};
+async function saveSettings(){
+  const updates = {
+    schoolName: document.getElementById('setName').value.trim() || DB.settings.schoolName,
+    motto: document.getElementById('setMotto').value.trim(),
+    headTeacher: document.getElementById('setHead').value.trim(),
+    term: document.getElementById('setTerm').value,
+    year: document.getElementById('setYear').value.trim(),
+    adminUser: document.getElementById('setAU').value.trim(),
+    adminPass: document.getElementById('setAP').value.trim()
+  };
+  if(DEMO_MODE){
+    Object.assign(DB.settings, updates);
+    state._adminReportTerm = null;
+    state._teacherStandingsTerm = null;
+    toast('Settings saved (preview only).'); go('adminSettings');
+    return;
+  }
+  try{
+    await fs.collection('settings').doc('main').update(updates);
+    state._adminReportTerm = null;
+    state._teacherStandingsTerm = null;
+    toast('Settings saved.'); go('adminSettings');
+  }catch(e){ toast('Could not save settings: '+e.message, true); }
+}
+async function resetAllData(){
+  if(!confirm('This permanently deletes every student, teacher and result. School settings will be kept. Continue?')) return;
+  if(!confirm('Last chance — deleted student, teacher and result data cannot be recovered. Continue?')) return;
+  if(DEMO_MODE){
+    seedDemoData();
+    toast('Preview data reset.'); go('adminHome');
+    return;
+  }
+  try{
+    toast('Resetting data, please wait…');
+    const collections = ['students','teachers','results'];
+    for(const colName of collections){
+      const snap = await fs.collection(colName).get();
+      for(let i=0;i<snap.docs.length;i+=450){
+        const batch = fs.batch();
+        snap.docs.slice(i,i+450).forEach(d=>batch.delete(d.ref));
+        await batch.commit();
+      }
+    }
+    const counters = {};
+    (DB.settings.classes||[]).forEach(cls=>{ counters[cls]=0; });
+    await fs.collection('settings').doc('main').set(Object.assign({}, DB.settings, {counters}));
+    toast('All data has been reset.'); go('adminHome');
+  }catch(e){ toast('Could not reset data: '+e.message, true); }
+}
+
+/* ============================================================
+   TEACHER DASHBOARD
+   ============================================================ */
+function teacherShell(active, bodyHtml){
+  const t = DB.teachers.find(x=>x.id===state.teacherId);
+  return `
+  ${topBar(true)}
+  <div class="dash">
+    <div class="sidebar">
+      <div class="side-user"><div class="name">${esc(t?t.name:'')}</div><div class="role">Teacher · ${esc(t?t.assignedClass:'')}</div></div>
+      <div class="navitem ${active==='home'?'active':''}" onclick="go('teacherHome')">${icon('chart')} Overview</div>
+      <div class="navitem ${active==='results'?'active':''}" onclick="go('teacherResults')">${icon('clipboard')} Enter Scores (by Class)</div>
+      <div class="navitem ${active==='lookup'?'active':''}" onclick="state.lookupResult=null; go('teacherLookup')">${icon('student')} Fill Report (by Student ID)</div>
+    </div>
+    <div class="content">${bodyHtml}</div>
+  </div>`;
+}
+views.teacherHome = function(){
+  const t = DB.teachers.find(x=>x.id===state.teacherId);
+  if(!t) return views.teacherLogin();
+  const students = DB.students.filter(s=>s.class===t.assignedClass);
+  const tKey = state._teacherStandingsTerm || currentTermKey();
+  const {rows} = computeClassResults(t.assignedClass, tKey);
+  const body = `
+    <div class="page-head"><div><h2>Welcome, ${esc(t.name)}</h2><p>You are assigned to <b>${esc(t.assignedClass)}</b> — ${(t.subjects||[]).join(', ')||'no subjects yet'}</p></div></div>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="shield-badge">${students.length}</div><div><div class="stat-num">${students.length}</div><div class="stat-label">Students</div></div></div>
+      <div class="stat-card"><div class="shield-badge gold">${(t.subjects||[]).length}</div><div><div class="stat-num">${(t.subjects||[]).length}</div><div class="stat-label">Subjects Taught</div></div></div>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <h3 style="margin:0;">${esc(t.assignedClass)} — Standings</h3>
+        <select aria-label="Academic term and year" onchange="state._teacherStandingsTerm=this.value; go('teacherHome')">
+          ${termOptions(tKey)}
+        </select>
+      </div>
+      ${rows.length===0? `<div class="empty-state"><div class="icon">${icon('inbox',36)}</div>No students in this class.</div>`:` 
+      <div class="table-wrap"><table class="responsive-cards">
+        <thead><tr><th>Pos.</th><th>Student</th><th>Average</th><th></th></tr></thead>
+        <tbody>
+        ${rows.map(r=>`<tr><td data-label="Position">${r.position?`<span class="shield-badge small">${r.position}</span>`:'-'}</td>
+          <td data-label="Student">${esc(r.student.name)}</td><td data-label="Average">${r.avg!==null?r.avg.toFixed(1)+'%':'-'}</td>
+          <td data-label=""><button class="btn btn-outline btn-sm" onclick="openReportFor('${r.student.id}')">View Report</button></td></tr>`).join('')}
+        </tbody>
+      </table></div>`}
+    </div>
+  `;
+  return teacherShell('home', body);
+};
+views.teacherLookup = function(){
+  const t = DB.teachers.find(x=>x.id===state.teacherId);
+  if(!t) return views.teacherLogin();
+
+  if(!state.lookupResult){
+    const body = `
+      <div class="page-head"><div><h2>Fill Report by Student ID</h2><p>Enter the student's ID and PIN to open their report card for editing.</p></div></div>
+      <div class="card" style="max-width:420px;">
+        <div id="lookupError"></div>
+        <div class="field"><label>Student ID</label><input id="lookupId" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. BSA-J1-0001" style="text-transform:uppercase;"></div>
+        <div class="field"><label>PIN</label><input id="lookupPin" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="numeric" placeholder="5-digit PIN" maxlength="5"></div>
+        <button class="btn btn-primary btn-block" onclick="teacherLookupStudent()">Find Student</button>
+        <p class="helptext" style="margin-top:10px;">You can only open students in your assigned class (${esc(t.assignedClass||'—')}).</p>
+      </div>
+    `;
+    return teacherShell('lookup', body);
+  }
+
+  const s = state.lookupResult;
+  const tKey = currentTermKey();
+  const entry = (DB.results[s.id] && DB.results[s.id][tKey]) ? DB.results[s.id][tKey] : {subjects:{}, conduct:'', interest:'', attendance:''};
+  const subjectsToShow = (t.subjects && t.subjects.length) ? t.subjects : (DB.subjects[s.class]||[]);
+
+  const body = `
+    <div class="page-head">
+      <div><h2>${esc(s.name)}</h2><p>${esc(s.class)} · ${esc(s.id)} — ${esc(DB.settings.term)}, ${esc(DB.settings.year)}</p></div>
+      <button class="btn btn-outline btn-sm" onclick="state.lookupResult=null; go('teacherLookup')">Look Up Another Student</button>
+    </div>
+    <div class="card">
+      <h3>Subject Scores</h3>
+      <div class="table-wrap"><table class="responsive-cards">
+        <thead><tr><th>Subject</th>${CA_COMPONENTS.map(c=>`<th>${c.label}<br>(/${c.max})</th>`).join('')}<th>Exam<br>(/${EXAM_MAX})</th><th>Total</th><th>Grade</th></tr></thead>
+        <tbody>
+          ${subjectsToShow.map(sub=>{
+            const rec = (entry.subjects && entry.subjects[sub]) || {};
+            const key = slug(sub);
+            return `<tr>
+              <td data-label="Subject">${esc(sub)}</td>
+              ${CA_COMPONENTS.map(c=>`<td data-label="${c.label}"><input type="number" min="0" max="${c.max}" class="score-input" id="lk_${c.key}_${key}" value="${rec[c.key]!==undefined?rec[c.key]:''}"></td>`).join('')}
+              <td data-label="Exam"><input type="number" min="0" max="${EXAM_MAX}" class="score-input" id="lk_exam_${key}" value="${rec.exam!==undefined?rec.exam:''}"></td>
+              <td data-label="Total">${rec.total!==undefined?rec.total:'-'}</td>
+              <td data-label="Grade">${rec.grade?`<span class="badge badge-navy">${rec.grade}</span>`:'-'}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h3>Conduct &amp; General Remarks</h3>
+      <div class="field-row">
+        <div class="field"><label>Conduct</label>
+          <select id="lkConduct">
+            ${['Excellent','Very Good','Good','Fair','Poor'].map(o=>`<option ${entry.conduct===o?'selected':''}>${o}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field"><label>Interest / Extra-curricular</label><input id="lkInterest" value="${esc(entry.interest||'')}" placeholder="e.g. Sports, Reading"></div>
+      </div>
+      <div class="field"><label>Attendance (e.g. 15/16)</label><input id="lkAttendance" value="${esc(entry.attendance||'')}" placeholder="e.g. 15/16"></div>
+      <button class="btn btn-primary" style="margin-top:8px;" onclick="teacherSaveStudentReport('${s.id}', ${jsArrLit(subjectsToShow)})">${icon('save')} Save Report</button>
+    </div>
+  `;
+  return teacherShell('lookup', body);
+};
+function teacherLookupStudent(){
+  const t = DB.teachers.find(x=>x.id===state.teacherId);
+  const id = document.getElementById('lookupId').value.trim().toUpperCase();
+  const pin = document.getElementById('lookupPin').value.trim();
+  const s = DB.students.find(x=>x.id.toUpperCase()===id && x.pin===pin);
+  if(!s){
+    document.getElementById('lookupError').innerHTML = `<div class="error-box">No student found with that ID and PIN.</div>`;
+    return;
+  }
+  if(t.assignedClass && s.class!==t.assignedClass){
+    document.getElementById('lookupError').innerHTML = `<div class="error-box">That student is not in your assigned class (${esc(t.assignedClass)}).</div>`;
+    return;
+  }
+  state.lookupResult = s;
+  go('teacherLookup');
+}
+async function teacherSaveStudentReport(studentId, subjectsList){
+  const tKey = currentTermKey();
+  const existingEntry = (DB.results[studentId] && DB.results[studentId][tKey]) ? DB.results[studentId][tKey] : {subjects:{}, conduct:'', interest:'', attendance:''};
+  const subjMap = Object.assign({}, existingEntry.subjects||{});
+  subjectsList.forEach(sub=>{
+    const key = slug(sub);
+    let caSum = 0;
+    const compScores = {};
+    let anyEntered = false;
+    CA_COMPONENTS.forEach(c=>{
+      const el = document.getElementById(`lk_${c.key}_${key}`);
+      if(!el) return;
+      const raw = el.value;
+      const v = raw==='' ? 0 : Math.max(0, Math.min(c.max, Number(raw)));
+      if(raw!=='') anyEntered = true;
+      compScores[c.key] = v;
+      caSum += v;
+    });
+    const exEl = document.getElementById(`lk_exam_${key}`);
+    const exRaw = exEl ? exEl.value : '';
+    const exam = exRaw==='' ? 0 : Math.max(0, Math.min(EXAM_MAX, Number(exRaw)));
+    if(exRaw!=='') anyEntered = true;
+    if(!anyEntered) return;
+    const total = caSum + exam;
+    const g = gradeInfo(total);
+    subjMap[sub] = Object.assign({}, compScores, {exam, caTotal:caSum, total, grade:g.grade, remark:g.remark});
+  });
+  const conduct = document.getElementById('lkConduct').value;
+  const interest = document.getElementById('lkInterest').value.trim();
+  const attendance = document.getElementById('lkAttendance').value.trim();
+
+  if(DEMO_MODE){
+    if(!DB.results[studentId]) DB.results[studentId] = {};
+    DB.results[studentId][tKey] = {subjects:subjMap, conduct, interest, attendance};
+    toast('Report saved (preview only).');
+    state.lookupResult = null; go('teacherLookup');
+    return;
+  }
+  try{
+    const docId = resultDocId(studentId, DB.settings.term, DB.settings.year);
+    await fs.collection('results').doc(docId).set({studentId, term:DB.settings.term, year:DB.settings.year, subjects:subjMap, conduct, interest, attendance}, {merge:true});
+    toast('Report saved.');
+    state.lookupResult = null; go('teacherLookup');
+  }catch(e){ toast('Could not save report: '+e.message, true); }
+}
+views.teacherResults = function(){
+  const t = DB.teachers.find(x=>x.id===state.teacherId);
+  if(!t) return views.teacherLogin();
+  if(!t.assignedClass || !(t.subjects||[]).length){
+    return teacherShell('results', `<div class="card"><div class="empty-state"><div class="icon">${icon('warning',36)}</div>You have not been assigned a class or subjects yet. Please contact the administrator.</div></div>`);
+  }
+  const subj = state.teacherResultSubject && t.subjects.includes(state.teacherResultSubject) ? state.teacherResultSubject : t.subjects[0];
+  const bodyInner = resultEntryBodyForTeacher(t.assignedClass, subj, t.subjects);
+  return teacherShell('results', bodyInner);
+};
+function resultEntryBodyForTeacher(cls, subj, teacherSubjects){
+  const students = DB.students.filter(s=>s.class===cls);
+  const tKey = currentTermKey();
+  return `
+    <div class="page-head"><div><h2>Enter Scores</h2><p>${esc(DB.settings.term)}, ${esc(DB.settings.year)} — ${CA_COMPONENTS.map(c=>`${c.label} /${c.max}`).join(' + ')} + Exam /${EXAM_MAX} = Total /100</p></div></div>
+    <div class="toolbar">
+      <select onchange="state.teacherResultSubject=this.value; go('teacherResults')">
+        ${teacherSubjects.map(s=>`<option value="${s}" ${subj===s?'selected':''}>${esc(s)}</option>`).join('')}
+      </select>
+      <div class="spacer"></div>
+      <span class="helptext">${students.length} student(s) in ${esc(cls)}</span>
+    </div>
+    <div class="card">
+      ${students.length===0?`<div class="empty-state"><div class="icon">${icon('inbox',36)}</div>No students in this class yet.</div>`:`
+      <div class="table-wrap"><table class="responsive-cards">
+        <thead><tr><th>Student</th>${CA_COMPONENTS.map(c=>`<th>${c.label}<br>(/${c.max})</th>`).join('')}<th>Exam<br>(/${EXAM_MAX})</th><th>Total</th><th>Grade</th></tr></thead>
+        <tbody>
+          ${students.map(s=>{
+            const rec = (DB.results[s.id] && DB.results[s.id][tKey] && DB.results[s.id][tKey].subjects && DB.results[s.id][tKey].subjects[subj]) || {};
+            return `<tr>
+              <td data-label="Student">${s.photo?`<img class="avatar" style="margin-right:8px;" src="${s.photo}">`:''}${esc(s.name)}</td>
+              ${CA_COMPONENTS.map(c=>`<td data-label="${c.label}"><input type="number" min="0" max="${c.max}" class="score-input" id="sc_${c.key}_${s.id}" value="${rec[c.key]!==undefined?rec[c.key]:''}" oninput="recalcRow('${s.id}')"></td>`).join('')}
+              <td data-label="Exam"><input type="number" min="0" max="${EXAM_MAX}" class="score-input" id="sc_exam_${s.id}" value="${rec.exam!==undefined?rec.exam:''}" oninput="recalcRow('${s.id}')"></td>
+              <td data-label="Total"><b id="tot_${s.id}">${rec.total!==undefined?rec.total:'-'}</b></td>
+              <td data-label="Grade"><span id="grd_${s.id}">${rec.grade?`<span class="badge badge-navy">${rec.grade}</span>`:'-'}</span></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table></div>
+      <button class="btn btn-primary" style="margin-top:18px;" onclick="saveResults('${cls}','${subj.replace(/'/g,"\\'")}', ${jsArrLit(students.map(s=>s.id))})">${icon('save')} Save Scores</button>`}
+    </div>
+  `;
+}
+
+/* ============================================================
+   REPORT CARD (student view + admin/teacher preview)
+   ============================================================ */
+views.reportCard = function(){
+  let studentId, tKey, returnRole;
+  if(state.role==='student'){ studentId = state.studentId; tKey = state._studentReportTerm || currentTermKey(); }
+  else if(state.reportStudentTerm){ studentId = state.reportStudentTerm.studentId; tKey = state.reportStudentTerm.tKey; returnRole = state.reportStudentTerm.returnRole; }
+  const data = getStudentResult(studentId, tKey);
+  if(!data) return views.landing();
+  const {student, row, classSize} = data;
+  const subjects = DB.subjects[student.class]||[];
+  const rec = row.rec || {};
+  const isPreview = state.role!=='student';
+
+  const rowsHtml = subjects.map(sub=>{
+    const r = rec[sub];
+    if(!r) return `<tr><td>${esc(sub)}</td><td colspan="${CA_COMPONENTS.length+3}" style="color:var(--gray);">Not yet graded</td></tr>`;
+    return `<tr>
+      <td>${esc(sub)}</td>
+      ${CA_COMPONENTS.map(c=>`<td style="text-align:center;">${r[c.key]!==undefined?r[c.key]:0}</td>`).join('')}
+      <td style="text-align:center;">${r.exam!==undefined?r.exam:0}</td>
+      <td style="text-align:center;"><b>${r.total}</b></td>
+      <td style="text-align:center;"><span class="badge ${gradeInfo(r.total).cls}">${r.grade}</span></td>
+    </tr>`;
+  }).join('');
+
+  const avgTxt = row.avg!==null ? row.avg.toFixed(1)+'%' : '—';
+  const posTxt = row.position ? ordinal(row.position) : '—';
+
+  return `
+  ${topBar(true)}
+  <div class="report-wrap">
+    <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <a class="back-link" style="margin:0;" onclick="${isPreview? `go('${returnRole==='admin'?'adminReports':'teacherHome'}')` : `go('landing')`}">&larr; Back</a>
+      <select aria-label="Academic term and year" onchange="switchReportTerm(this.value)" style="padding:8px 12px; border-radius:9px; border:1.5px solid var(--line);">
+        ${termOptions(tKey, Object.keys(DB.results[student.id]||{}))}
+      </select>
+    </div>
+    <div class="report-card" id="reportCardPrintArea">
+      <div class="report-head">
+        <img src="${LOGO_SRC}">
+        <div class="rh-text">
+          <h2>${esc(DB.settings.schoolName)}</h2>
+          <p>${esc(DB.settings.address)} · "${esc(DB.settings.motto)}"</p>
+        </div>
+      </div>
+      <div class="report-title"><span class="rtitle">Terminal Report Card</span></div>
+      <div class="bio-grid">
+        <div class="bio-list">
+          <div><span class="k">Student Name</span><span class="v">${esc(student.name)}</span></div>
+          <div><span class="k">Student ID</span><span class="v">${esc(student.id)}</span></div>
+          <div><span class="k">Class</span><span class="v">${esc(student.class)}</span></div>
+          <div><span class="k">Gender</span><span class="v">${esc(student.gender||'-')}</span></div>
+          <div><span class="k">Term / Year</span><span class="v">${tKey.split('__').join(' · ')}</span></div>
+          <div><span class="k">Class Size</span><span class="v">${classSize}</span></div>
+        </div>
+        ${student.photo? `<img class="photo-frame" src="${student.photo}">` : `<div class="photo-frame-ph">No Photo</div>`}
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Subject</th>${CA_COMPONENTS.map(c=>`<th style="text-align:center;">${c.label}<br>(${c.max})</th>`).join('')}<th style="text-align:center;">Exam<br>(${EXAM_MAX})</th><th style="text-align:center;">Total<br>(100)</th><th style="text-align:center;">Grade</th></tr></thead>
+        <tbody>${rowsHtml || `<tr><td colspan="${CA_COMPONENTS.length+3}" style="text-align:center; color:var(--gray);">No results recorded for this term yet.</td></tr>`}</tbody>
+      </table></div>
+      <div class="summary-strip">
+        <div class="summary-item"><div class="num">${avgTxt}</div><div class="lbl">Overall Average</div></div>
+        <div class="summary-item"><div class="num">${posTxt}</div><div class="lbl">Class Position</div></div>
+        <div class="summary-item"><div class="num">${row.count}/${subjects.length}</div><div class="lbl">Subjects Graded</div></div>
+      </div>
+      ${(row.conduct||row.interest||row.attendance)? `
+      <div class="summary-strip">
+        <div class="summary-item"><div class="num" style="font-size:0.95rem;">${esc(row.conduct)||'—'}</div><div class="lbl">Conduct</div></div>
+        <div class="summary-item"><div class="num" style="font-size:0.95rem;">${esc(row.interest)||'—'}</div><div class="lbl">Interest</div></div>
+        <div class="summary-item"><div class="num" style="font-size:0.95rem;">${esc(row.attendance)||'—'}</div><div class="lbl">Attendance</div></div>
+      </div>` : ''}
+      ${row.avg!==null? `<div class="remark-box"><b>Class Teacher's Remark:</b> ${overallRemark(row.avg)}</div>
+      <div class="remark-box" style="border-color:var(--navy);"><b>Head Teacher's Remark:</b> ${row.avg>=50? "Promoted to the next term. Continue to work hard." : "Requires additional support to meet the promotion criteria."}</div>` : ''}
+      <div class="sig-row">
+        <div class="sig-line">Class Teacher's Signature</div>
+        <div class="sig-line">${esc(DB.settings.headTeacher)}<br>Head Teacher</div>
+      </div>
+    </div>
+    <div class="report-actions no-print">
+      <button class="btn btn-primary" onclick="downloadReportPDF('${student.id}','${tKey}')">${icon('download')} Download PDF</button>
+      <button class="btn btn-outline" onclick="saveReportAsImage('${student.id}','${tKey}')">${icon('camera')} Save to Gallery</button>
+      <button class="btn btn-outline" onclick="window.print()">${icon('printer')} Print</button>
+      ${state.role==='student' ? `<button class="btn btn-navy" onclick="logout()">Log Out</button>` : ``}
+    </div>
+  </div>`;
+};
+function switchReportTerm(k){
+  if(state.role==='student'){
+    state._studentReportTerm = k;
+    render();
+  }else{
+    state.reportStudentTerm.tKey = k;
+    render();
+  }
+}
+
+/* ---------- PDF generation ---------- */
+/* ---------- Save report card as an image (for saving to phone gallery) ---------- */
+async function saveReportAsImage(studentId, tKey){
+  const el = document.getElementById('reportCardPrintArea');
+  if(!el){ toast('Could not find the report card.', true); return; }
+  toast('Preparing image…');
+  try{
+    const canvas = await html2canvas(el, {scale:2, backgroundColor:'#ffffff', useCORS:true});
+    canvas.toBlob(async (blob)=>{
+      if(!blob){ toast('Could not generate image.', true); return; }
+      const fileName = `${studentId}_ReportCard.png`.replace(/\s+/g,'_');
+      try{
+        const file = new File([blob], fileName, {type:'image/png'});
+        if(navigator.canShare && navigator.canShare({files:[file]})){
+          await navigator.share({files:[file], title:'Report Card', text:'Report Card'});
+          return;
+        }
+      }catch(shareErr){ /* fall through to direct download */ }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = fileName;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 4000);
+      toast('Image downloaded. On your phone, open it and tap "Save to Photos/Gallery".');
+    }, 'image/png');
+  }catch(e){ toast('Could not create image: '+e.message, true); }
+}
+function downloadReportPDF(studentId, tKey){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'pt', format:'a4'});
+  const data = getStudentResult(studentId, tKey);
+  if(!data){ toast('Could not generate PDF.', true); return; }
+  const {student, row, classSize} = data;
+  const subjects = DB.subjects[student.class]||[];
+  const rec = row.rec || {};
+  const navy = [18,37,82], gold = [201,162,39], gray=[110,110,110];
+  const pageW = doc.internal.pageSize.getWidth();
+  let y = 50;
+
+  try{ doc.addImage(LOGO_SRC, 'JPEG', 46, 30, 46, 46); }catch(e){}
+  doc.setTextColor(navy[0],navy[1],navy[2]);
+  doc.setFont('helvetica','bold'); doc.setFontSize(16);
+  doc.text(DB.settings.schoolName, 104, 48);
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(gray[0],gray[1],gray[2]);
+  doc.text(`${DB.settings.address}  ·  "${DB.settings.motto}"`, 104, 63);
+  doc.setDrawColor(navy[0],navy[1],navy[2]); doc.setLineWidth(1.4);
+  doc.line(46, 86, pageW-46, 86);
+
+  y = 108;
+  doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(navy[0],navy[1],navy[2]);
+  doc.text('TERMINAL REPORT CARD', pageW/2, y, {align:'center'});
+  y += 26;
+
+  doc.setFontSize(9.5); doc.setFont('helvetica','normal'); doc.setTextColor(30,30,30);
+  const [termName, yearName] = tKey.split('__');
+  const bioLeft = [
+    ['Student Name', student.name],
+    ['Student ID', student.id],
+    ['Class', student.class],
+    ['Gender', student.gender||'-'],
+    ['Term / Year', `${termName} · ${yearName}`],
+    ['Class Size', String(classSize)]
+  ];
+  bioLeft.forEach((pair,i)=>{
+    const yy = y + i*16;
+    doc.setFont('helvetica','bold'); doc.text(pair[0]+':', 46, yy);
+    doc.setFont('helvetica','normal'); doc.text(String(pair[1]), 150, yy);
+  });
+  if(student.photo){
+    try{ doc.addImage(student.photo, 'JPEG', pageW-130, y-14, 84, 92); }catch(e){}
+    doc.setDrawColor(navy[0],navy[1],navy[2]); doc.rect(pageW-130, y-14, 84, 92);
+  }
+  y += bioLeft.length*16 + 20;
+
+  // table header — dynamic columns: Subject, each CA component, Exam, Total, Grade
+  const tableW = pageW - 92;
+  const subjColW = 148;
+  const otherCols = CA_COMPONENTS.length + 3; // components + exam + total + grade
+  const otherColW = (tableW - subjColW) / otherCols;
+  const colX = [46];
+  colX.push(46 + subjColW);
+  for(let i=1;i<otherCols;i++) colX.push(colX[colX.length-1] + otherColW);
+  const headers = ['SUBJECT', ...CA_COMPONENTS.map(c=>`${c.label.toUpperCase()}/${c.max}`), `EXAM/${EXAM_MAX}`, 'TOTAL', 'GRADE'];
+
+  doc.setFillColor(navy[0],navy[1],navy[2]);
+  doc.rect(46, y, tableW, 22, 'F');
+  doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(7);
+  headers.forEach((h,i)=> doc.text(h, colX[i]+4, y+14));
+  y += 22;
+
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(30,30,30);
+  subjects.forEach((sub, i)=>{
+    const r = rec[sub];
+    if(y > 740){ doc.addPage(); y = 50; }
+    if(i%2===1){ doc.setFillColor(246,244,236); doc.rect(46,y,tableW,20,'F'); }
+    doc.text(sub.length>26?sub.slice(0,24)+'…':sub, colX[0]+4, y+14);
+    if(r){
+      CA_COMPONENTS.forEach((c,ci)=> doc.text(String(r[c.key]!==undefined?r[c.key]:0), colX[1+ci]+4, y+14));
+      doc.text(String(r.exam!==undefined?r.exam:0), colX[1+CA_COMPONENTS.length]+4, y+14);
+      doc.setFont('helvetica','bold'); doc.text(String(r.total), colX[2+CA_COMPONENTS.length]+4, y+14); doc.setFont('helvetica','normal');
+      doc.text(String(r.grade), colX[3+CA_COMPONENTS.length]+4, y+14);
+    }else{
+      doc.setTextColor(150,150,150); doc.text('Not graded', colX[1]+4, y+14); doc.setTextColor(30,30,30);
+    }
+    y += 20;
+  });
+  doc.setDrawColor(220,220,220); doc.rect(46, y-subjects.length*20, tableW, subjects.length*20);
+
+  y += 24;
+  const avgTxt = row.avg!==null? row.avg.toFixed(1)+'%' : '—';
+  const posTxt = row.position? ordinal(row.position) : '—';
+  doc.setFillColor(246,244,236);
+  doc.rect(46, y, pageW-92, 40, 'F');
+  doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(navy[0],navy[1],navy[2]);
+  doc.text(`Overall Average: ${avgTxt}`, 60, y+24);
+  doc.text(`Class Position: ${posTxt}`, 250, y+24);
+  doc.text(`Subjects Graded: ${row.count}/${subjects.length}`, 420, y+24);
+  y += 58;
+
+  if(row.conduct || row.interest || row.attendance){
+    doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(30,30,30);
+    doc.text(`Conduct: ${row.conduct||'-'}`, 46, y);
+    doc.text(`Interest: ${row.interest||'-'}`, 250, y);
+    doc.text(`Attendance: ${row.attendance||'-'}`, 420, y);
+    y += 24;
+  }
+
+  if(row.avg!==null){
+    doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(navy[0],navy[1],navy[2]);
+    doc.text("Class Teacher's Remark:", 46, y);
+    doc.setFont('helvetica','normal'); doc.setTextColor(50,50,50);
+    doc.text(doc.splitTextToSize(overallRemark(row.avg), pageW-100), 46, y+14);
+    y += 40;
+    doc.setFont('helvetica','bold'); doc.setTextColor(navy[0],navy[1],navy[2]);
+    doc.text("Head Teacher's Remark:", 46, y);
+    doc.setFont('helvetica','normal'); doc.setTextColor(50,50,50);
+    doc.text(row.avg>=50? "Promoted to the next term. Continue to work hard." : "Requires additional support to meet the promotion criteria.", 46, y+14);
+    y += 40;
+  }
+
+  y += 30;
+  doc.setDrawColor(80,80,80);
+  doc.line(46, y, 200, y);
+  doc.line(pageW-220, y, pageW-46, y);
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(90,90,90);
+  doc.text("Class Teacher's Signature", 46, y+12);
+  doc.text(DB.settings.headTeacher+" — Head Teacher", pageW-220, y+12);
+
+  doc.save(`${student.id}_${termName}_${yearName}_ReportCard.pdf`.replace(/\s+/g,'_'));
+}
+
+function downloadCsv(filename, rows){
+  const csv = rows.map(row=>row.map(value=>{
+    const cell = value===undefined || value===null ? '' : String(value);
+    const safeCell = /^[\t\r ]*[=+\-@]/.test(cell) ? `'${cell}` : cell;
+    return `"${safeCell.replace(/"/g,'""')}"`;
+  }).join(',')).join('\r\n');
+  const blob = new Blob(['\uFEFF',csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_');
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1000);
+}
+
+function downloadClassResultsCsv(cls, tKey=currentTermKey()){
+  const {rows} = computeClassResults(cls, tKey);
+  const subjects = DB.subjects[cls]||[];
+  const headers = [
+    'Position','Student Name','Student ID','Class','Term','Academic Year','Subject',
+    ...CA_COMPONENTS.map(c=>`${c.label} (/${c.max})`),
+    `Exam (/${EXAM_MAX})`,'Total (/100)','Grade','Overall Average (%)',
+    'Conduct','Interest','Attendance'
+  ];
+  const termYear = tKey.split('__');
+  const output = [headers];
+  rows.forEach(row=>{
+    const studentSubjects = subjects.length ? subjects : [''];
+    studentSubjects.forEach(subject=>{
+      const score = row.rec[subject]||{};
+      output.push([
+        row.position||'',row.student.name,row.student.id,row.student.class,
+        termYear[0]||'',termYear[1]||'',subject,
+        ...CA_COMPONENTS.map(c=>score[c.key]===undefined?'':score[c.key]),
+        score.exam===undefined?'':score.exam,score.total===undefined?'':score.total,
+        score.grade||'',row.avg===null?'':row.avg.toFixed(1),
+        row.conduct,row.interest,row.attendance
+      ]);
+    });
+  });
+  downloadCsv(`${cls}_${termYear[0]||'term'}_${termYear[1]||'year'}_results.csv`, output);
+  toast(`Exported the ${cls} class results for ${termYear[0]}, ${termYear[1]}.`);
+}
+
+/* ---------------- Init ---------------- */
+function afterRender(){}
+renderLoadingScreen();
+initFirebase();
+</script>
+</body>
+</html>
